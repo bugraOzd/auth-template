@@ -70,9 +70,10 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/health
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error --output /dev/null http://localhost:8025/readyz
-      - name: Apply the migrations, then register, verify the email and log in through the web proxy
+      - name: Apply the migrations and seed, then register, verify the email and log in through the web proxy
         run: |
           docker compose exec -T api pnpm run db:deploy
+          docker compose exec -T api pnpm run db:seed
           post() {
             curl --fail --silent --show-error \
               --header 'Content-Type: application/json' --header 'X-Requested-With: ci' \
