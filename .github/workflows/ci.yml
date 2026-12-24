@@ -30,6 +30,12 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 15
+      # Same ports as mailpit-test in compose.yaml
+      mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+          - 1026:1025
+          - 8026:8025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,7 +70,7 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/health
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error --output /dev/null http://localhost:8025/readyz
-      - name: Apply the migrations, then register and log in through the web proxy
+      - name: Apply the migrations, then register, verify the email and log in through the web proxy
         run: |
           docker compose exec -T api pnpm run db:deploy
           post() {
@@ -74,6 +80,14 @@ jobs:
           }
           password="$(openssl rand -hex 16)"
           post register "{\"email\":\"ci@example.com\",\"password\":\"$password\",\"displayName\":\"CI\"}"
+          mails=http://localhost:8025/api/v1
+          for _ in $(seq 20); do
+            id="$(curl --fail --silent --show-error "$mails/messages" | jq -r '.messages[0].ID // empty')"
+            [ -n "$id" ] && break
+            sleep 0.5
+          done
+          token="$(curl --fail --silent --show-error "$mails/message/$id" | jq -r .Text | grep -o 'token=[A-Za-z0-9_-]*' | cut -d= -f2)"
+          post verify-email "{\"token\":\"$token\"}"
           post login "{\"email\":\"ci@example.com\",\"password\":\"$password\"}"
       - if: failure()
         run: docker compose logs
