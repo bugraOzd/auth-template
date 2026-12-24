@@ -85,20 +85,19 @@ describe('registration and login', () => {
 
   describe('login', () => {
     it('returns the user without the password hash', async () => {
-      const email = newEmail();
-      await api.register(email).expect(202);
+      const email = await api.createVerifiedUser();
       const response = await api.login(email.toUpperCase()).expect(200);
       expect(response.body).toEqual({
         id: (await findUser(email)).id,
         email,
         displayName: 'Test User',
-        emailVerified: false,
+        emailVerified: true,
       });
     });
 
     it('answers the same for a wrong password, an unknown email and an inactive user', async () => {
-      const [email, inactive] = [newEmail(), newEmail()];
-      await Promise.all([api.register(email), api.register(inactive)]);
+      const email = await api.createVerifiedUser();
+      const inactive = await api.createVerifiedUser();
       await prisma.user.update({ where: { email: inactive }, data: { isActive: false } });
 
       const responses = [
@@ -111,6 +110,18 @@ describe('registration and login', () => {
         expect(response.body).toEqual(responses[0]?.body);
         expect(setCookies(response)).toEqual({});
       }
+    });
+
+    it('does not start a session when the password changes while it is being checked', async () => {
+      const email = await api.createVerifiedUser();
+      const passwords = app.get(PasswordService);
+      const verify = vi.spyOn(passwords, 'verify').mockImplementationOnce(async () => {
+        await prisma.user.update({ where: { email }, data: { passwordHash: 'changed' } });
+        return true;
+      });
+      await api.login(email).expect(401);
+      expect(await prisma.refreshToken.count({ where: { user: { email } } })).toBe(0);
+      verify.mockRestore();
     });
 
     it('rejects an account without a password', async () => {
@@ -126,9 +137,8 @@ describe('registration and login', () => {
 
   describe('audit log', () => {
     it('records login success and failure without the email or a password', async () => {
-      const email = newEmail();
+      const email = await api.createVerifiedUser();
       const unknown = newEmail();
-      await api.register(email).expect(202);
       await api.login(email).set('User-Agent', 'audit-test').expect(200);
       await api.login(email, 'wrong password').set('User-Agent', 'audit-test').expect(401);
       await api.login(unknown).set('User-Agent', 'audit-test').expect(401);
