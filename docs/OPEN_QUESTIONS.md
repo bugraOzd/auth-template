@@ -47,10 +47,32 @@ Each rotation issues a token that is valid for another 7 days, so a session that
 
 **Today:** no absolute limit. Old rows in `RefreshToken` are not deleted yet either.
 
-## 8. Registering and then logging in reveals whether an email was free (phase 2)
+## 8. Should running without email verification stay possible?
 
-Register answers the same for a new and a taken email. But someone who registers an address with their own password and can then log in knows that the address was free, and a failed login means it was taken. Neither endpoint leaks this alone.
+With the setting on (the default), login refuses an unverified account with the same answer as a wrong password, so registering and then logging in no longer shows whether an address was free.
 
-Phase 2 can close the gap: with `REQUIRE_EMAIL_VERIFICATION` on, login must refuse an unverified account with the same answer as a wrong password, or the gap stays open. Telling the user "verify your email first" would leak it again. With the setting off, the gap remains.
+With the setting off, that gap is open by design: whoever registers an address and can then log in knows that it was free.
 
-**Today:** open. `REQUIRE_EMAIL_VERIFICATION` has no effect yet.
+**Today:** the setting decides. Keep it on unless this does not matter for the application.
+
+## 9. What if someone registers another person's address first?
+
+Anyone can register an address they do not own and choose the password. The account cannot be used while it is unverified (with `REQUIRE_EMAIL_VERIFICATION` on), but the real owner may open the verification link. The account is then active with a password that the other person knows.
+
+- **Option A:** keep the first password. The mails warn the owner not to open a link they did not ask for, and a second registration points to the password reset, which replaces the password and ends all sessions.
+- **Option B:** let a second registration replace the password of an unverified account. The other person could do the same after the owner registered.
+- **Option C:** ask for the password again on the verification page (phase 6). A verification link alone would then never activate an account with a password its owner does not know. This is stronger, but adds a step for everyone.
+
+**Today:** option A. It depends on the owner reading the mail.
+
+## 10. Should mails survive a crash?
+
+Mails are sent in the API process after the response, with no retry. A crash or a failing mail server loses them. The user can ask for another one after 60 seconds. A normal shutdown waits for running sends. A table of outgoing mails with a worker would make this reliable.
+
+**Today:** in process, one attempt. Failures are logged with an error code only.
+
+## 11. Can someone keep replacing a user's reset link?
+
+A new link makes the older one of the same type invalid. Whoever knows an address can ask for a new link every 60 seconds, so the owner has to use the latest mail quickly. Accepting several open links would avoid this, but leaves more valid tokens in mailboxes.
+
+**Today:** only the latest link works. Requests are limited per IP and to one mail of each type per account in 60 seconds.
