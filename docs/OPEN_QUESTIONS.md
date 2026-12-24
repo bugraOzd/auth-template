@@ -76,3 +76,14 @@ Mails are sent in the API process after the response, with no retry. A crash or 
 A new link makes the older one of the same type invalid. Whoever knows an address can ask for a new link every 60 seconds, so the owner has to use the latest mail quickly. Accepting several open links would avoid this, but leaves more valid tokens in mailboxes.
 
 **Today:** only the latest link works. Requests are limited per IP and to one mail of each type per account in 60 seconds.
+
+## 12. What happens when a social login matches an unverified local account? (needed in phase 3)
+
+`SPEC.md` links accounts by verified email. The provider has verified the address, but the local account may not have: anyone can register an address they do not own and choose its password (question 9). Linking to such an account and keeping it as it is would give that person a working password for the real owner's account.
+
+- **Option A:** link, and at the same time remove the stored password, end all sessions, delete open email tokens and mark the email verified. The owner can set a password later through the password reset.
+- **Option B:** refuse to link until the local account is verified. This is simpler, but the owner is stuck at the first social login, and the message must not reveal more than needed.
+
+Recommendation: A, in one transaction, with an audit row and an e2e test. A verified local account keeps its password and sessions. An address that the provider has not verified is never linked, as `SPEC.md` already requires.
+
+**Today:** not built.
