@@ -16,6 +16,20 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # Same credentials and port as postgres-test in compose.yaml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,6 +41,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
@@ -46,8 +61,19 @@ jobs:
         run: docker compose up --build --wait --wait-timeout 300
       - name: Check the API directly, through the web proxy, and Mailpit
         run: |
-          curl --fail --silent --show-error http://localhost:3000/health
+          curl --fail --silent --show-error http://localhost:3000/api/health
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error --output /dev/null http://localhost:8025/readyz
+      - name: Apply the migrations, then register and log in through the web proxy
+        run: |
+          docker compose exec -T api pnpm run db:deploy
+          post() {
+            curl --fail --silent --show-error \
+              --header 'Content-Type: application/json' --header 'X-Requested-With: ci' \
+              --data "$2" "http://localhost:4200/api/auth/$1"
+          }
+          password="$(openssl rand -hex 16)"
+          post register "{\"email\":\"ci@example.com\",\"password\":\"$password\",\"displayName\":\"CI\"}"
+          post login "{\"email\":\"ci@example.com\",\"password\":\"$password\"}"
       - if: failure()
         run: docker compose logs
