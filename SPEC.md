@@ -1,0 +1,99 @@
+# SPEC.md
+
+## 1. Goal
+
+Remove the repeated work of building authentication and authorization. A developer sets their database, SMTP and OAuth keys and gets a working, secure-by-default NestJS API and Angular app. The project is also a portfolio piece, so decisions are documented and security claims are backed by tests.
+
+Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
+
+## 2. Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Backend | NestJS (TypeScript) | Chosen by the author; strong module/guard model |
+| Frontend | Angular (standalone, signals) | Author's main stack |
+| Database | PostgreSQL + Prisma | Typed schema and simple migrations |
+| Sessions | Short-lived access JWT (15 min) and rotating opaque refresh token (7 days), both in httpOnly cookies | XSS cannot read tokens; rotation limits theft |
+| Refresh reuse | Reuse of a rotated token revokes the whole token family | Detects token theft |
+| CSRF | SameSite=Lax cookies plus required custom header (`X-Requested-With`) on state-changing requests | Simple and effective for a same-site SPA |
+| Password hashing | argon2id | Current recommendation |
+| Password policy | Min 10 chars, max 128, check against a small common-password list; no composition rules | NIST-style guidance |
+| Email | `MailProvider` interface, SMTP via nodemailer; Mailpit in dev | Provider-agnostic |
+| Social login | Passport Google and GitHub strategies, account linking by verified email | Proven libraries |
+| RBAC | Users have roles; roles have permissions (`resource:action`); guard checks permissions | Flexible, simple |
+| Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
+| Validation | Whitelist DTOs, reject unknown fields | OWASP |
+| Repo layout | pnpm monorepo | Shared types, one clone |
+| Distribution | GitHub template repo and `create-auth-template` CLI | Chosen by the author |
+
+Check current library versions before installing. Record exact versions in the README.
+
+## 3. Data model (Prisma)
+
+- `User`: id (uuid), email (unique, lowercased), emailVerifiedAt, passwordHash (nullable for social-only), displayName, isActive, createdAt, updatedAt.
+- `Role`: id, name (unique), description. `Permission`: id, key (unique, e.g. `users:read`). `RolePermission`, `UserRole` join tables.
+- `OAuthAccount`: id, userId, provider, providerAccountId (unique per provider).
+- `RefreshToken`: id, userId, familyId, tokenHash (unique), expiresAt, revokedAt, replacedById, userAgent, ip, createdAt.
+- `EmailToken`: id, userId, type (`VERIFY` | `RESET`), tokenHash, expiresAt, usedAt.
+- `AuditLog`: id, userId (nullable), event, ip, userAgent, metadata (json, no secrets), createdAt.
+- Seed: roles `admin`, `user`; permissions `users:read`, `users:write`, `roles:manage`, `audit:read`; first admin from env (`SEED_ADMIN_EMAIL`).
+
+## 4. API surface
+
+Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/refresh`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/google` + callback, `GET /auth/github` + callback.
+Users/RBAC (permission-protected): `GET /users`, `PATCH /users/:id`, `PUT /users/:id/roles`, `GET /roles`, `POST /roles`, `PUT /roles/:id/permissions`, `GET /audit`.
+Ops: `GET /health`. OpenAPI docs at `/docs` (disabled in production by default).
+
+## 5. Phases
+
+Each phase has a Definition of done (DoD). Do not start the next phase until it passes.
+
+### Phase 0: Skeleton
+Monorepo, NestJS app, Angular app, Docker Compose (Postgres, Mailpit), typed config with validation, `.env.example`, lint/format/typecheck, `/health`, CI running lint + typecheck + build.
+DoD: `docker compose up` starts all services; `/health` returns OK; CI green.
+
+### Phase 1: Users and email/password
+Prisma schema and migration, register, login, argon2id, access + refresh cookies, rotation with reuse detection, logout, `/auth/me`, global auth guard with `@Public()`, rate limiting, helmet, CORS, CSRF header check.
+DoD: e2e tests cover register, login, wrong password, refresh rotation, reuse detection (family revoked), logout, rate limit; no endpoint reveals email existence.
+
+### Phase 2: Email verification and password reset
+`MailProvider` + SMTP, HTML/text templates, verify email, resend, forgot/reset password, tokens hashed and single-use with expiry, reset revokes all sessions, change-password.
+DoD: e2e tests read mails from Mailpit API; expired/used/invalid tokens rejected; unverified users handled per config (`REQUIRE_EMAIL_VERIFICATION`).
+
+### Phase 3: Social login
+Google and GitHub via Passport; state parameter; link by verified email; unlink; providers enabled only when keys are present.
+DoD: login with a mocked provider works in e2e; account linking rules tested (unverified provider email is never auto-linked); app starts with no provider keys.
+
+### Phase 4: RBAC
+Roles, permissions, `@Roles()` / `@RequirePermissions()`, seed, admin endpoints, role changes audited.
+DoD: tests prove deny-by-default, forbidden vs unauthorized, privilege cannot be escalated by a non-admin, last-admin cannot be removed.
+
+### Phase 5: Audit log and hardening
+Audit events for all items in CLAUDE.md rule 9, secure headers review, log redaction, production config checks (refuse placeholders), dependency audit in CI.
+DoD: `docs/SECURITY.md` with threat model (STRIDE-style) and an OWASP ASVS checklist marking what is met, partial or not covered.
+
+### Phase 6: Angular app
+Login, register, verify, forgot/reset, social buttons, profile and change password, route guards, permission directive, admin pages (users, roles, audit), interceptor that handles 401 with one refresh retry, accessible forms.
+DoD: Playwright covers register-verify-login, reset password, admin role assignment; keyboard navigation works on forms.
+
+### Phase 7: One-command run and docs
+`docker compose up` runs everything including migrations and seed; README quick start; `docs/` guides: add an OAuth provider, add a permission, switch the mail provider, deploy notes.
+DoD: a fresh clone reaches a working login in under 5 minutes following only the README (timed once, number reported honestly).
+
+### Phase 8: CLI
+`packages/cli`, published as `create-auth-template`. Interactive and flag mode: project name, which providers (Google/GitHub), mail provider, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
+DoD: `npx create-auth-template my-app` produces a project that passes its own tests for each feature combination in a CI matrix.
+
+### Phase 9: Polish
+GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
+
+## 6. Later ideas (not committed)
+
+TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), React frontend.
+
+## 7. Testing and quality bar
+
+- Unit tests for services; e2e for every endpoint against real Postgres.
+- Every security rule in CLAUDE.md has at least one test.
+- Coverage is reported but not used as a goal by itself.
+- Any performance or timing claim must come from a measurement in the repo.
