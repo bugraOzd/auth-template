@@ -10,16 +10,18 @@ datasource db {
 }
 
 model User {
-  id              String    @id @default(uuid()) @db.Uuid
+  id                    String    @id @default(uuid()) @db.Uuid
   /// Always stored lowercased.
-  email           String    @unique
-  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  email                 String    @unique
+  emailVerifiedAt       DateTime? @db.Timestamptz(3)
   /// argon2id. Null for accounts that only use social login.
-  passwordHash    String?
-  displayName     String
-  isActive        Boolean   @default(true)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  passwordHash          String?
+  displayName           String
+  isActive              Boolean   @default(true)
+  /// Last time the owner was told that someone tried to register this email again.
+  accountExistsMailedAt DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
   roles         UserRole[]
   oauthAccounts OAuthAccount[]
@@ -116,6 +118,7 @@ model EmailToken {
   tokenHash String         @unique
   expiresAt DateTime       @db.Timestamptz(3)
   usedAt    DateTime?      @db.Timestamptz(3)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

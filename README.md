@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 and 1 are built: the API has registration, login, refresh, logout and `GET /api/auth/me`. The web app has no auth pages yet, and there is no email verification, password reset, social login or role check. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 2 are built: the API has registration, email verification, login, sessions, password reset and password change. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There is no social login or role check. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -13,17 +13,17 @@ Almost every project needs the same things: sign-up, login, email verification, 
 Built, with e2e tests:
 
 - Registration and login with email and password
+- Email verification, password reset and password change, with single-use links
 - httpOnly cookie sessions with refresh-token rotation and reuse detection
 - Authentication required on every route that does not opt out
 - Rate limiting, secure headers, CORS for one origin, CSRF header check, input validation
-- Audit rows for login success, login failure and refresh-token reuse
+- Audit rows for logins, refresh-token reuse, email verification and password changes
 
 Planned:
 
-- Email verification and password reset
 - Google and GitHub login (enabled only when keys are set)
 - Role-based access control with permissions
-- Audit rows for password and role changes
+- Audit rows for role changes
 - Angular app: auth pages, profile, admin pages
 - CLI scaffolding: `npx create-auth-template my-app`
 
@@ -60,10 +60,10 @@ All variables are validated at startup. Those for features that are not built ye
 | `DATABASE_URL` | PostgreSQL connection string. Docker Compose builds its own from `POSTGRES_*` |
 | `JWT_ACCESS_SECRET` | Signs access tokens (random value, at least 32 characters) |
 | `COOKIE_SECURE` | Defaults to `true`. The API refuses `false` in production |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Mail delivery |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Mail delivery. Port 465 uses TLS from the start, other ports STARTTLS. In production, mail is not sent without TLS. `SMTP_USER` and `SMTP_PASS` are optional, but must be set together |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub login |
-| `REQUIRE_EMAIL_VERIFICATION` | Will block login until the email is verified (phase 2). **It has no effect yet** |
+| `REQUIRE_EMAIL_VERIFICATION` | Defaults to `true`: login needs a verified email. With `false`, registering and then logging in shows whether an address was free |
 | `SEED_ADMIN_EMAIL` | First admin account |
 
 The API refuses to start in production if a required secret is missing or still a placeholder.
@@ -74,14 +74,27 @@ State-changing requests need an `X-Requested-With` header with any value.
 
 | Route | Success | Notes |
 |---|---|---|
-| `POST /api/auth/register` | 202 | Body: `email`, `password`, `displayName`. Does not log in. Same answer for a taken email |
-| `POST /api/auth/login` | 200 | Body: `email`, `password`. Sets both cookies and returns the user |
+| `POST /api/auth/register` | 202 | Body: `email`, `password`, `displayName`. Does not log in. Sends a mail. Same answer for a taken email |
+| `POST /api/auth/verify-email` | 204 | Body: `token`. 400 for any token that does not work |
+| `POST /api/auth/resend-verification` | 202 | Body: `email`. Always the same answer |
+| `POST /api/auth/login` | 200 | Body: `email`, `password`. Sets both cookies and returns the user. An unverified email gets the same 401 as a wrong password, and a new link by mail |
 | `POST /api/auth/refresh` | 204 | Replaces both cookies |
 | `POST /api/auth/logout` | 204 | Clears both cookies and revokes the session, also with an expired access token |
+| `POST /api/auth/forgot-password` | 202 | Body: `email`. Always the same answer |
+| `POST /api/auth/reset-password` | 204 | Body: `token`, `password`. Verifies the email and ends all sessions |
+| `POST /api/auth/change-password` | 204 | Needs a session. Body: `currentPassword`, `newPassword`. Ends all other sessions and replaces both cookies |
 | `GET /api/auth/me` | 200 | The logged-in user |
 | `GET /api/health` | 200 | Liveness only |
 
-Login and register each allow 10 requests per minute per IP, every other route except health 100.
+Refresh, logout and me allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+
+### Mails
+
+Verification links work for 24 hours, reset links for 30 minutes. Each works once, and a new link replaces the older one of the same type. An account gets at most one verification mail, one reset mail and one "you already have an account" mail in 60 seconds. Further requests get the usual answer, but no mail.
+
+Links point to `/verify-email` and `/reset-password` on `WEB_ORIGIN`, with the token after `#token=`. Browsers do not send that part to servers, so it does not end up in access logs. **These pages do not exist yet (phase 6).** Until then, copy the token from the mail and send it to the API.
+
+To deliver mail another way than SMTP, implement `MailProvider` in `apps/api/src/mail` and bind it in `MailModule`.
 
 ## Database changes
 
@@ -91,7 +104,7 @@ Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pn
 
 - **Sessions:** 15-minute access token and a rotating refresh token in httpOnly cookies. JavaScript never sees a token. Reusing an old refresh token revokes the whole token family. After logout, a copied access token stays valid until it expires.
 - **Passwords:** argon2id (64 MiB, 3 passes, 4 lanes), 10 to 128 characters, a small common-password list, no composition rules.
-- **No account enumeration:** login and register respond the same for known and unknown emails and do the same hashing work. One gap is open until phase 2: registering an email and then logging in shows whether it was free.
+- **No account enumeration:** every auth route responds the same for known and unknown emails. Login and register do the same hashing work, and mails are looked up and sent after the response. This needs `REQUIRE_EMAIL_VERIFICATION` to stay on. The response times themselves are not measured.
 - **Authorization:** deny by default; public routes opt out explicitly.
 
 Undecided points and their current defaults are in `docs/OPEN_QUESTIONS.md`. Details and the threat model will live in `docs/SECURITY.md`.
@@ -113,8 +126,8 @@ docs/          open questions; guides and security notes (planned)
 
 ```bash
 pnpm test        # unit
-docker compose --profile test up --detach --wait postgres-test
-pnpm test:e2e    # API over HTTP against a real Postgres
+docker compose --profile test up --detach --wait postgres-test mailpit-test
+pnpm test:e2e    # API over HTTP against a real Postgres and Mailpit
 ```
 
 Each e2e run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
@@ -136,6 +149,7 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 | @nestjs/throttler | 6.8.0 |
 | helmet | 9.0.0 |
 | cookie-parser | 1.4.7 |
+| nodemailer | 11.1.0 |
 | zod | 4.6.7 |
 | Vitest | 5.1.2 |
 | PostgreSQL | 18 |

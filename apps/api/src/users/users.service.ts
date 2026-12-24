@@ -22,14 +22,16 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { id, isActive: true } });
   }
 
-  /** Does nothing when the email is taken, and does not tell the caller. */
-  async createIfEmailIsFree(user: NewUser): Promise<void> {
+  /** Returns false and changes nothing when the email is taken. */
+  async createIfEmailIsFree(user: NewUser): Promise<boolean> {
     try {
       await this.prisma.user.create({ data: user });
+      return true;
     } catch (error) {
       const taken =
         error instanceof Prisma.PrismaClientKnownRequestError && error.code === UNIQUE_VIOLATION;
       if (!taken) throw error;
+      return false;
     }
   }
 }

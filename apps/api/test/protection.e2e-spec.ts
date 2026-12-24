@@ -34,15 +34,22 @@ describe('request protection', () => {
     await read().set('Cookie', `access_token=${access}`).expect(200, 'reached');
   });
 
-  it.each(['register', 'login', 'refresh', 'logout'])(
-    'rejects POST %s without the X-Requested-With header',
-    async (path) => {
-      await request(app.getHttpServer())
-        .post(`/api/auth/${path}`)
-        .send({ email: newEmail(), password: PASSWORD })
-        .expect(403);
-    },
-  );
+  it.each([
+    'register',
+    'login',
+    'refresh',
+    'logout',
+    'verify-email',
+    'resend-verification',
+    'forgot-password',
+    'reset-password',
+    'change-password',
+  ])('rejects POST %s without the X-Requested-With header', async (path) => {
+    await request(app.getHttpServer())
+      .post(`/api/auth/${path}`)
+      .send({ email: newEmail(), password: PASSWORD })
+      .expect(403);
+  });
 
   it('allows only the web origin through CORS', async () => {
     const preflight = (origin: string) =>
@@ -80,10 +87,22 @@ describe('rate limit', () => {
     await app.close();
   });
 
-  it.each(['login', 'register'])('blocks the 11th %s within a minute', async (path) => {
+  it.each([
+    'login',
+    'register',
+    'verify-email',
+    'resend-verification',
+    'forgot-password',
+    'reset-password',
+  ])('blocks the 11th %s within a minute', async (path) => {
     // Rejected bodies count too, and keep this test free of password hashing.
     for (let attempt = 0; attempt < 10; attempt++) await api.post(path, {}).expect(400);
     await api.post(path, {}).expect(429);
+  });
+
+  it('blocks the 11th password change within a minute, with or without a session', async () => {
+    for (let attempt = 0; attempt < 10; attempt++) await api.post('change-password').expect(401);
+    await api.post('change-password').expect(429);
   });
 
   it('gives other routes a higher limit', async () => {

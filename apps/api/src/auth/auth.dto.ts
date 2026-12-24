@@ -7,7 +7,7 @@ const PASSWORD_MAX = 128;
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
 /** The policy for new passwords: length and a common-password list, no composition rules. */
-export const newPassword = z
+const newPassword = z
   .string()
   .min(PASSWORD_MIN)
   .max(PASSWORD_MAX)
@@ -26,6 +26,28 @@ export const loginSchema = z.strictObject({
   password: z.string().min(1).max(PASSWORD_MAX),
 });
 export type LoginDto = z.infer<typeof loginSchema>;
+
+/** Resend-verification and forgot-password. */
+export const emailSchema = z.strictObject({ email });
+export type EmailDto = z.infer<typeof emailSchema>;
+
+const token = z.string().min(1).max(100);
+
+export const verifyEmailSchema = z.strictObject({ token });
+export type VerifyEmailDto = z.infer<typeof verifyEmailSchema>;
+
+export const resetPasswordSchema = z.strictObject({ token, password: newPassword });
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
+
+export const changePasswordSchema = z.strictObject({
+  currentPassword: z.string().min(1).max(PASSWORD_MAX),
+  newPassword,
+});
+export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+
+export interface MessageResponse {
+  message: string;
+}
 
 export interface UserResponse {
   id: string;

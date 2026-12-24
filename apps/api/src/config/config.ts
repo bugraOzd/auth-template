@@ -13,9 +13,10 @@ const SECRET_KEYS = [
   'GITHUB_CLIENT_SECRET',
 ] as const;
 
-const OAUTH_PAIRS = [
+const PAIRS = [
   ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
   ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
+  ['SMTP_USER', 'SMTP_PASS'],
 ] as const;
 
 const DEV_WEB_ORIGIN = 'http://localhost:4200';
@@ -55,7 +56,7 @@ const configSchema = z
       ctx.addIssue({ code: 'custom', path: [key], message });
     };
 
-    for (const [id, secret] of OAUTH_PAIRS) {
+    for (const [id, secret] of PAIRS) {
       if (Boolean(config[id]) !== Boolean(config[secret])) {
         reject(config[id] ? secret : id, `${id} and ${secret} must be set together`);
       }

@@ -96,7 +96,7 @@ describe('sessions', () => {
     it('returns the logged-in user', async () => {
       const { access, email } = await api.signUp();
       const response = await api.me(access).expect(200);
-      expect(response.body).toMatchObject({ email, emailVerified: false });
+      expect(response.body).toMatchObject({ email, emailVerified: true });
       expect(response.text).not.toContain('argon2');
     });
 

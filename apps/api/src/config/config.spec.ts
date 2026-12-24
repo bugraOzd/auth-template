@@ -79,6 +79,10 @@ describe('parseConfig', () => {
     },
   );
 
+  it('refuses SMTP_USER without SMTP_PASS', () => {
+    expect(() => parseConfig({ ...production, SMTP_USER: 'app' })).toThrow(/SMTP_PASS/);
+  });
+
   it('refuses a short JWT secret and a non-Postgres URL without echoing the values', () => {
     const env = {
       ...production,

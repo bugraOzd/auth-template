@@ -6,6 +6,7 @@ import { inject } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { setupApp } from '../../src/app.setup.js';
 import { APP_CONFIG, parseConfig } from '../../src/config/config.js';
+import { MAILPIT_SMTP } from './mailpit.js';
 
 export const JWT_SECRET = 'test-only-secret-that-is-long-enough';
 export const WEB_ORIGIN = 'https://app.example.com';
@@ -31,8 +32,7 @@ export async function createApp({ env, rateLimit = false, controllers }: Options
     WEB_ORIGIN,
     DATABASE_URL: inject('databaseUrl'),
     JWT_ACCESS_SECRET: JWT_SECRET,
-    SMTP_HOST: 'localhost',
-    SMTP_PORT: '1025',
+    ...MAILPIT_SMTP,
     MAIL_FROM: 'no-reply@example.com',
     ...env,
   });

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
+import { BackgroundTasks } from '../../src/common/background-tasks.js';
+import { PrismaService } from '../../src/prisma/prisma.service.js';
 import request, { type Response } from 'supertest';
 
 export const PASSWORD = 'correct horse battery';
@@ -68,10 +70,25 @@ export class ApiClient {
       .set('Cookie', `access_token=${accessToken}`);
   }
 
-  /** Registers a new user and logs in. */
-  async signUp(): Promise<Tokens & { email: string }> {
-    const email = newEmail();
+  changePassword(accessToken: string, currentPassword: string, newPassword: string) {
+    const body = { currentPassword, newPassword };
+    return this.post('change-password', body, `access_token=${accessToken}`);
+  }
+
+  /** Registers a user and marks the email as verified without using the mail. */
+  async createVerifiedUser(email = newEmail()): Promise<string> {
     await this.register(email).expect(202);
+    // Otherwise the registration mail could be decided on after the update below.
+    await this.app.get(BackgroundTasks).drain();
+    await this.app
+      .get(PrismaService)
+      .user.update({ where: { email }, data: { emailVerifiedAt: new Date() } });
+    return email;
+  }
+
+  /** Creates a verified user and logs in. */
+  async signUp(): Promise<Tokens & { email: string }> {
+    const email = await this.createVerifiedUser();
     return { email, ...tokensOf(await this.login(email).expect(200)) };
   }
 }
