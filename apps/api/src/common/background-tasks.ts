@@ -1,4 +1,5 @@
 import { type BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { errorCode } from './error-code.js';
 
 /**
  * Runs work that a response must not wait for, because its duration would tell whether an
@@ -27,9 +28,4 @@ export class BackgroundTasks implements BeforeApplicationShutdown {
   beforeApplicationShutdown(): Promise<void> {
     return this.drain();
   }
-}
-
-function errorCode(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown';
-  return 'code' in error && typeof error.code === 'string' ? error.code : error.name;
 }

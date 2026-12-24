@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type User } from '../generated/prisma/client.js';
+import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-
-const UNIQUE_VIOLATION = 'P2002';
+import { isUniqueViolation } from '../prisma/unique-violation.js';
 
 export interface NewUser {
   email: string;
@@ -28,9 +27,7 @@ export class UsersService {
       await this.prisma.user.create({ data: user });
       return true;
     } catch (error) {
-      const taken =
-        error instanceof Prisma.PrismaClientKnownRequestError && error.code === UNIQUE_VIOLATION;
-      if (!taken) throw error;
+      if (!isUniqueViolation(error)) throw error;
       return false;
     }
   }
