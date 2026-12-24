@@ -14,6 +14,7 @@
     "db:generate": "pnpm --filter @auth-template/api run db:generate",
     "db:migrate": "pnpm --filter @auth-template/api run db:migrate",
     "db:deploy": "pnpm --filter @auth-template/api run db:deploy",
+    "db:seed": "pnpm --filter @auth-template/api run db:seed",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

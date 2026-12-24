@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../common/client-info.js';
+import { type Page, type PageQuery, toRange } from '../common/page.dto.js';
+import type { AuditLog } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export type AuditEvent =
@@ -12,14 +14,20 @@ export type AuditEvent =
   | 'password_change_failure'
   | 'password_removed'
   | 'oauth_linked'
-  | 'oauth_unlinked';
+  | 'oauth_unlinked'
+  | 'role_created'
+  | 'role_permissions_changed'
+  | 'user_roles_changed'
+  | 'user_activated'
+  | 'user_deactivated';
 
 export interface AuditEntry {
   event: AuditEvent;
   client: ClientInfo;
+  /** Who did it. Whom it was done to, if someone else, goes into the metadata. */
   userId?: string;
   /** Must not contain secrets, tokens or full emails. */
-  metadata?: Record<string, string>;
+  metadata?: Record<string, string | string[]>;
 }
 
 /** The part of the Prisma client this service needs, so a transaction can be passed in. */
@@ -32,5 +40,16 @@ export class AuditService {
   async record(entry: AuditEntry, writer: AuditWriter = this.prisma): Promise<void> {
     const { event, client, userId, metadata } = entry;
     await writer.auditLog.create({ data: { event, userId, metadata, ...client } });
+  }
+
+  async list(query: PageQuery): Promise<Page<AuditLog>> {
+    const [items, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        ...toRange(query),
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      this.prisma.auditLog.count(),
+    ]);
+    return { items, total };
   }
 }

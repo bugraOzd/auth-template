@@ -49,7 +49,8 @@ const configSchema = z
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
     REQUIRE_EMAIL_VERIFICATION: flag.default(true),
-    SEED_ADMIN_EMAIL: z.email().optional(),
+    // Emails are stored lowercased.
+    SEED_ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
   })
   .superRefine((config, ctx) => {
     const reject = (key: string, message: string) => {

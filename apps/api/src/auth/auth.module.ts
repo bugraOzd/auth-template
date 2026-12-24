@@ -17,10 +17,10 @@ import { oauthProviders } from './oauth/oauth-providers.js';
 import { OAuthController } from './oauth/oauth.controller.js';
 import { OAuthService } from './oauth/oauth.service.js';
 import { PasswordService } from './password.service.js';
-import { RefreshTokenService } from './refresh-token.service.js';
+import { SessionsModule } from './sessions.module.js';
 
 @Module({
-  imports: [AuditModule, MailModule, UsersModule],
+  imports: [AuditModule, MailModule, SessionsModule, UsersModule],
   controllers: [AuthController, AccountController, OAuthController],
   providers: [
     AuthService,
@@ -33,7 +33,6 @@ import { RefreshTokenService } from './refresh-token.service.js';
     OAuthClient,
     OAuthService,
     PasswordService,
-    RefreshTokenService,
     { provide: OAUTH_PROVIDERS, useValue: oauthProviders },
   ],
   exports: [AccessTokenService],
