@@ -11,6 +11,9 @@
   "scripts": {
     "dev": "docker compose up --build --watch",
     "build": "pnpm -r run build",
+    "db:generate": "pnpm --filter @auth-template/api run db:generate",
+    "db:migrate": "pnpm --filter @auth-template/api run db:migrate",
+    "db:deploy": "pnpm --filter @auth-template/api run db:deploy",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
