@@ -63,5 +63,6 @@ MFA/TOTP, passkeys, SAML/enterprise SSO, multi-tenancy, a hosted service, mobile
 - `pnpm db:generate` : create the Prisma client (needed after install and after schema changes)
 - `pnpm db:migrate --name <change>` : create and apply a migration in development
 - `pnpm db:deploy` : apply existing migrations
+- `pnpm db:seed` : add roles, permissions and the first admin (runs the built API, so `pnpm build` first outside Docker)
 - `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (`pnpm format` fixes formatting)
 - `pnpm build` : production build of both apps

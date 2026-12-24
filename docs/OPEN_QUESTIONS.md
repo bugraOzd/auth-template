@@ -37,9 +37,11 @@ The limit is per IP. Guessing one account's password from many IPs is not slowed
 
 ## 6. Should an access token stop working as soon as its session is revoked?
 
-The auth guard checks only the token. After logout, detected reuse or deactivation, a copied access token still passes the guard until it expires, at most 15 minutes later. `GET /api/auth/me` does refuse inactive users, because it loads the user. Checking the session on every request would close the gap at the cost of one query per request.
+The auth guard checks only the token. After logout, detected reuse or deactivation, a copied access token still passes the guard until it expires, at most 15 minutes later. `GET /api/auth/me` does refuse inactive users, because it loads the user, and routes that need a permission refuse them too, because they load the permissions. After logout, reuse or a password reset, a copied access token of an admin still reaches the admin routes for up to 15 minutes. Checking the session on every request would close the gap at the cost of one query per request. Checking it only on routes that need a permission would be cheaper, because those already query the database.
 
-**Today:** no check per request.
+Recommendation: check at least those routes, in phase 5.
+
+**Today:** no check of the session per request.
 
 ## 7. Should a session have a maximum age?
 
@@ -63,7 +65,7 @@ Anyone can register an address they do not own and choose the password. The acco
 - **Option B:** let a second registration replace the password of an unverified account. The other person could do the same after the owner registered.
 - **Option C:** ask for the password again on the verification page (phase 6). A verification link alone would then never activate an account with a password its owner does not know. This is stronger, but adds a step for everyone.
 
-**Today:** option A. It depends on the owner reading the mail.
+**Today:** option A. It depends on the owner reading the mail. This matters more for an account that gets a role later: only a verified email is required, not that the owner chose the password.
 
 ## 10. Should mails survive a crash?
 
@@ -79,9 +81,9 @@ A new link makes the older one of the same type invalid. Whoever knows an addres
 
 ## 12. How does the web app learn which providers are on and linked? (needed in phase 6)
 
-The login page should only show buttons for providers that have keys, and the profile page needs to know which providers are linked before it can offer to unlink them. No route returns either of them yet.
+The login page should only show buttons for providers that have keys, and the profile page needs to know which providers are linked before it can offer to unlink them. No route returns either of them yet. The same goes for the user's own permissions, which the admin pages need to decide what to show.
 
-- **Option A:** `GET /api/auth/providers` (public) for the enabled ones, and a list of linked providers in `GET /api/auth/me`.
+- **Option A:** `GET /api/auth/providers` (public) for the enabled ones, and a list of linked providers and of permissions in `GET /api/auth/me`.
 - **Option B:** configure the buttons in the web app. This can drift apart from the API.
 
 Recommendation: A, together with the pages that use it.

@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 3 are built: the API has registration, email verification, login, sessions, password reset, password change, and login with Google and GitHub. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There is no role check. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 4 are built: the API has registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, and role-based access control. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There are no admin pages either. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -17,13 +17,12 @@ Built, with e2e tests:
 - Google and GitHub login, each enabled only when its keys are set, tested against a mocked provider
 - httpOnly cookie sessions with refresh-token rotation and reuse detection
 - Authentication required on every route that does not opt out
+- Role-based access control: roles with permissions, admin endpoints for users, roles and the audit log
 - Rate limiting, secure headers, CORS for one origin, CSRF header check, input validation
-- Audit rows for logins, refresh-token reuse, email verification, password changes, and linked or unlinked providers
+- Audit rows for logins, refresh-token reuse, email verification, password changes, linked or unlinked providers, role changes, and activated or deactivated users
 
 Planned:
 
-- Role-based access control with permissions
-- Audit rows for role changes
 - Angular app: auth pages, profile, admin pages
 - CLI scaffolding: `npx create-auth-template my-app`
 
@@ -37,10 +36,11 @@ cp .env.example .env      # set values, see table below
 docker compose up
 ```
 
-In a second terminal, create the database tables. Run this again whenever a migration is added:
+In a second terminal, create the database tables, then the roles and the first admin. Run both again whenever a migration or a permission is added:
 
 ```bash
 docker compose exec api pnpm run db:deploy
+docker compose exec api pnpm run db:seed
 ```
 
 Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025. The API answers at http://localhost:3000/api/health.
@@ -64,7 +64,7 @@ All variables are validated at startup. Those for features that are not built ye
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login, see [Social login](#social-login) |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub login, see [Social login](#social-login) |
 | `REQUIRE_EMAIL_VERIFICATION` | Defaults to `true`: login needs a verified email. With `false`, registering and then logging in shows whether an address was free |
-| `SEED_ADMIN_EMAIL` | First admin account |
+| `SEED_ADMIN_EMAIL` | First admin account, see [Roles and permissions](#roles-and-permissions) |
 
 The API refuses to start in production if a required secret is missing or still a placeholder.
 
@@ -87,9 +87,39 @@ State-changing requests need an `X-Requested-With` header with any value.
 | `GET /api/auth/google`, `GET /api/auth/github` | 302 | Open it in the browser, not with a script. Redirects to the provider. 404 without keys |
 | `GET /api/auth/<provider>/callback` | 302 | Sets both cookies and redirects to `WEB_ORIGIN`, or to `/login?error=<code>` |
 | `DELETE /api/auth/google`, `DELETE /api/auth/github` | 204 | Needs a session. Unlinks the provider. 409 if it is the only way to log in |
+| `GET /api/users` | 200 | `users:read`. Pages: `?page=1&pageSize=20`, at most 100 per page |
+| `PATCH /api/users/:id` | 200 | `users:write`. Body: `displayName`, `isActive`. Deactivating ends all sessions |
+| `PUT /api/users/:id/roles` | 200 | `roles:manage`. Body: `roleIds`. Replaces all assigned roles |
+| `GET /api/roles` | 200 | `roles:manage`. All roles with their permissions |
+| `POST /api/roles` | 201 | `roles:manage`. Body: `name`, optional `description` and `permissions` |
+| `PUT /api/roles/:id/permissions` | 200 | `roles:manage`. Body: `permissions`. Replaces all |
+| `GET /api/audit` | 200 | `audit:read`. Newest first, pages like the users |
 | `GET /api/health` | 200 | Liveness only |
 
-Refresh, logout, me and unlinking allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+Routes that name a permission answer 401 without a session and 403 without the permission.
+
+Refresh, logout, me, unlinking and the routes that need a permission allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+
+### Roles and permissions
+
+A route is closed to everyone without a session unless it has `@Public()`. To ask for more, add a decorator:
+
+```ts
+@RequirePermissions('users:read') // all of the listed permissions
+@Roles('admin', 'support') // one of the listed roles
+```
+
+On a class, a decorator covers every route, and one on a method adds to it. A route without either is open to every logged-in user. `test/route-inventory.e2e-spec.ts` lists who can reach each route and fails when a new one is missing there.
+
+To add a permission, add it to `apps/api/src/roles/permissions.ts` and run the seed, which also gives it to the admin role.
+
+- **`admin`** always has every permission. The last admin who can log in cannot be demoted or deactivated.
+- **`user`** belongs to every active user and is not listed among a user's roles. It has no permissions until you add some.
+- Nobody can hand out, take away or act on more than they have. A user with only `roles:manage` cannot become an admin, and one with `users:write` cannot deactivate an admin.
+- Roles can only be given to accounts with a verified email.
+- Permissions are read from the database, so a change applies to the next request.
+
+**First admin:** set `SEED_ADMIN_EMAIL` and run the seed, best before anyone can register. It creates the account without a password. Ask for a password reset for that address (`POST /api/auth/forgot-password`) to set one. If the address already has a verified account, that account becomes an admin. An unverified one is refused, because someone else may have registered it. Once an admin can log in, the setting has no effect.
 
 ### Social login
 
@@ -130,7 +160,7 @@ Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pn
 - **Passwords:** argon2id (64 MiB, 3 passes, 4 lanes), 10 to 128 characters, a small common-password list, no composition rules.
 - **No account enumeration:** every auth route responds the same for known and unknown emails. Login and register do the same hashing work, and mails are looked up and sent after the response. This needs `REQUIRE_EMAIL_VERIFICATION` to stay on. The response times themselves are not measured.
 - **Social login:** `state` and PKCE bind the callback to the browser that started it. Accounts are found by the provider's permanent ID, never by email once linked. Provider tokens are used once to read the profile and not stored.
-- **Authorization:** deny by default; public routes opt out explicitly.
+- **Authorization:** deny by default; public routes opt out explicitly. Permissions are not in the access token, so removing a role does not have to wait for the token to expire.
 
 Undecided points and their current defaults are in `docs/OPEN_QUESTIONS.md`. Details and the threat model will live in `docs/SECURITY.md`.
 
