@@ -111,8 +111,10 @@ describe('email verification', () => {
       const { email, token } = await register();
       await passCooldown(email);
       await resend(email).expect(202);
+      // The new token is created after the response. Reading the mail waits for that.
+      const newer = tokenIn(await lastMail(email), 'verify-email');
       await verify(token).expect(400);
-      await verify(tokenIn(await lastMail(email), 'verify-email')).expect(204);
+      await verify(newer).expect(204);
     });
 
     it('is refused when it is a password reset token', async () => {
