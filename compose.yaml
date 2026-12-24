@@ -1,0 +1,84 @@
+# Local development stack. Ports are published on 127.0.0.1 only.
+name: auth-template
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env first}
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - 127.0.0.1:1025:1025
+      - 127.0.0.1:8025:8025
+
+  api:
+    build:
+      context: .
+      target: api
+    env_file: .env
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    ports:
+      - 127.0.0.1:${PORT:-3000}:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    develop:
+      watch:
+        - action: sync
+          path: apps/api/src
+          target: /repo/apps/api/src
+        - action: rebuild
+          path: pnpm-lock.yaml
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - 127.0.0.1:4200:4200
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4200/']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    develop:
+      watch:
+        - action: sync
+          path: apps/web/src
+          target: /repo/apps/web/src
+        - action: rebuild
+          path: pnpm-lock.yaml
+
+volumes:
+  postgres-data:
