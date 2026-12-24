@@ -77,13 +77,31 @@ A new link makes the older one of the same type invalid. Whoever knows an addres
 
 **Today:** only the latest link works. Requests are limited per IP and to one mail of each type per account in 60 seconds.
 
-## 12. What happens when a social login matches an unverified local account? (needed in phase 3)
+## 12. How does the web app learn which providers are on and linked? (needed in phase 6)
 
-`SPEC.md` links accounts by verified email. The provider has verified the address, but the local account may not have: anyone can register an address they do not own and choose its password (question 9). Linking to such an account and keeping it as it is would give that person a working password for the real owner's account.
+The login page should only show buttons for providers that have keys, and the profile page needs to know which providers are linked before it can offer to unlink them. No route returns either of them yet.
 
-- **Option A:** link, and at the same time remove the stored password, end all sessions, delete open email tokens and mark the email verified. The owner can set a password later through the password reset.
-- **Option B:** refuse to link until the local account is verified. This is simpler, but the owner is stuck at the first social login, and the message must not reveal more than needed.
+- **Option A:** `GET /api/auth/providers` (public) for the enabled ones, and a list of linked providers in `GET /api/auth/me`.
+- **Option B:** configure the buttons in the web app. This can drift apart from the API.
 
-Recommendation: A, in one transaction, with an audit row and an e2e test. A verified local account keeps its password and sessions. An address that the provider has not verified is never linked, as `SPEC.md` already requires.
+Recommendation: A, together with the pages that use it.
 
-**Today:** not built.
+**Today:** a provider without keys answers 404.
+
+## 13. Is a verified Google email always enough to link an account?
+
+Google verified the address at some point. For Gmail and Workspace addresses it also controls the mailbox. For other addresses, the mailbox may belong to someone else by now, for example after a domain was sold, while the old Google account still says "verified". Such a person could log in to the new owner's local account. Requiring a mail confirmation for those addresses would close this, but adds a step.
+
+**Today:** linked, as `SPEC.md` requires. Every link is in the audit log, but the user gets no mail about it.
+
+## 14. Should social login work when the API has its own domain?
+
+The callback URL is built from `WEB_ORIGIN`, because the web app and the API are meant to share one origin (the dev proxy does the same). An API on, for example, `api.example.com` would need its own setting for the callback URL.
+
+**Today:** the API must be reachable under `/api` on `WEB_ORIGIN`.
+
+## 15. Are the Passport strategies maintained well enough?
+
+`passport-google-oauth20` (2.0.0) and `passport-github2` (0.1.12) are widely used, but had no release for years. `passport-github2` also stops the process when GitHub sends an email list that is not JSON, which `github.provider.ts` works around. Both are small and sit behind `OAuthProviderConfig`, so another library could replace them without changes to the account logic.
+
+**Today:** used as `SPEC.md` says. `pnpm audit` reported no known vulnerability when they were added.
