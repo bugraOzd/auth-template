@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { parseConfig } from './config.js';
+
+const example = parseEnv(
+  readFileSync(new URL('../../../../.env.example', import.meta.url), 'utf8'),
+) as Record<string, string>;
+
+const production = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://app:s3cr3t-db-value@db.internal:5432/app',
+  JWT_ACCESS_SECRET: 'k'.repeat(48),
+  SMTP_HOST: 'smtp.internal',
+  SMTP_PORT: '587',
+  MAIL_FROM: 'no-reply@app.test',
+};
+
+describe('parseConfig', () => {
+  it('accepts an unedited .env.example in development', () => {
+    expect(parseConfig(example)).toMatchObject({ NODE_ENV: 'development', PORT: 3000 });
+  });
+
+  it('refuses an unedited .env.example in production', () => {
+    const start = () => parseConfig({ ...example, NODE_ENV: 'production' });
+    expect(start).toThrow(/JWT_ACCESS_SECRET: still contains the placeholder/);
+    expect(start).toThrow(/DATABASE_URL: still contains the placeholder/);
+    expect(start).toThrow(/COOKIE_SECURE: must be true in production/);
+  });
+
+  it('accepts a complete production config with secure defaults', () => {
+    expect(parseConfig(production)).toMatchObject({
+      SMTP_PORT: 587,
+      COOKIE_SECURE: true,
+      REQUIRE_EMAIL_VERIFICATION: true,
+    });
+  });
+
+  it('applies the production checks when NODE_ENV is not set', () => {
+    expect(() =>
+      parseConfig({ ...production, NODE_ENV: undefined, COOKIE_SECURE: 'false' }),
+    ).toThrow(/COOKIE_SECURE/);
+  });
+
+  it.each(['DATABASE_URL', 'JWT_ACCESS_SECRET'])('refuses a missing or empty %s', (key) => {
+    expect(() => parseConfig({ ...production, [key]: undefined })).toThrow(key);
+    expect(() => parseConfig({ ...production, [key]: '' })).toThrow(key);
+  });
+
+  it.each(['SMTP_PASS', 'GOOGLE_CLIENT_SECRET', 'GITHUB_CLIENT_SECRET'])(
+    'refuses a placeholder %s in production',
+    (key) => {
+      const env = { ...production, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'value' };
+      const withGithub = { ...env, GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'value' };
+      expect(() => parseConfig({ ...withGithub, [key]: 'Change-Me' })).toThrow(
+        `${key}: still contains the placeholder`,
+      );
+    },
+  );
+
+  it.each(['GOOGLE', 'GITHUB'])('refuses a half-configured %s provider', (provider) => {
+    expect(() => parseConfig({ ...production, [`${provider}_CLIENT_ID`]: 'id' })).toThrow(
+      `${provider}_CLIENT_SECRET`,
+    );
+  });
+
+  it('refuses a short JWT secret and a non-Postgres URL without echoing the values', () => {
+    const env = {
+      ...production,
+      JWT_ACCESS_SECRET: 'too-short-value',
+      DATABASE_URL: 'mysql://app:db-password@db/app',
+    };
+    let message = '';
+    try {
+      parseConfig(env);
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain('JWT_ACCESS_SECRET');
+    expect(message).toContain('DATABASE_URL');
+    expect(message).not.toContain('too-short-value');
+    expect(message).not.toContain('db-password');
+  });
+});

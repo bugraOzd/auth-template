@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+dist/
+.angular/
+coverage/
+# Hand-written project documents
+CLAUDE.md
+SPEC.md
+README.md
