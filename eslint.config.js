@@ -5,7 +5,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/dist/', '**/.angular/', '**/coverage/']),
+  globalIgnores(['**/dist/', '**/.angular/', '**/coverage/', 'apps/api/src/generated/']),
   { files: ['**/*.{js,mjs,ts}'], extends: [eslint.configs.recommended] },
   {
     files: ['**/*.{js,mjs}'],
@@ -24,7 +24,12 @@ export default defineConfig(
   },
   {
     files: ['apps/api/**/*.ts'],
-    ignores: ['apps/api/src/config/config.module.ts'],
+    // Outside the app itself, only the Prisma CLI config and the e2e setup read the environment.
+    ignores: [
+      'apps/api/src/config/config.module.ts',
+      'apps/api/prisma.config.ts',
+      'apps/api/test/global-setup.ts',
+    ],
     rules: {
       'no-restricted-properties': [
         'error',
