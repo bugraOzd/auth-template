@@ -21,6 +21,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Email | `MailProvider` interface, SMTP via nodemailer; Mailpit in dev | Provider-agnostic |
 | Social login | Passport Google and GitHub strategies, account linking by verified email | Proven libraries |
 | RBAC | Users have roles; roles have permissions (`resource:action`); guard checks permissions | Flexible, simple |
+| API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
+| Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
 | Validation | Whitelist DTOs, reject unknown fields | OWASP |
 | Repo layout | pnpm monorepo | Shared types, one clone |
@@ -40,20 +42,22 @@ Check current library versions before installing. Record exact versions in the R
 
 ## 4. API surface
 
-Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/refresh`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/google` + callback, `GET /auth/github` + callback.
-Users/RBAC (permission-protected): `GET /users`, `PATCH /users/:id`, `PUT /users/:id/roles`, `GET /roles`, `POST /roles`, `PUT /roles/:id/permissions`, `GET /audit`.
-Ops: `GET /health`. OpenAPI docs at `/docs` (disabled in production by default).
+Every path starts with `/api`, in every environment.
+
+Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback.
+Users/RBAC (permission-protected): `GET /api/users`, `PATCH /api/users/:id`, `PUT /api/users/:id/roles`, `GET /api/roles`, `POST /api/roles`, `PUT /api/roles/:id/permissions`, `GET /api/audit`.
+Ops: `GET /api/health`. OpenAPI docs at `/api/docs` (disabled in production by default).
 
 ## 5. Phases
 
 Each phase has a Definition of done (DoD). Do not start the next phase until it passes.
 
 ### Phase 0: Skeleton
-Monorepo, NestJS app, Angular app, Docker Compose (Postgres, Mailpit), typed config with validation, `.env.example`, lint/format/typecheck, `/health`, CI running lint + typecheck + build.
-DoD: `docker compose up` starts all services; `/health` returns OK; CI green.
+Monorepo, NestJS app, Angular app, Docker Compose (Postgres, Mailpit), typed config with validation, `.env.example`, lint/format/typecheck, `/api/health`, CI running lint + typecheck + build.
+DoD: `docker compose up` starts all services; `/api/health` returns OK; CI green.
 
 ### Phase 1: Users and email/password
-Prisma schema and migration, register, login, argon2id, access + refresh cookies, rotation with reuse detection, logout, `/auth/me`, global auth guard with `@Public()`, rate limiting, helmet, CORS, CSRF header check.
+Prisma schema and migration, register, login, argon2id, access + refresh cookies, rotation with reuse detection, logout, `/api/auth/me`, global auth guard with `@Public()`, rate limiting, helmet, CORS, CSRF header check.
 DoD: e2e tests cover register, login, wrong password, refresh rotation, reuse detection (family revoked), logout, rate limit; no endpoint reveals email existence.
 
 ### Phase 2: Email verification and password reset
