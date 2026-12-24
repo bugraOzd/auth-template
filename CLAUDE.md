@@ -13,10 +13,10 @@ AuthTemplate is a secure-by-default authentication and authorization template. C
 ## Stack (check current versions before installing; do not trust memory)
 
 - Monorepo, pnpm workspaces: `apps/api` (NestJS), `apps/web` (Angular), `packages/cli`.
-- API: NestJS, TypeScript strict, PostgreSQL, Prisma, Passport (Google, GitHub), argon2 (argon2id), nodemailer, @nestjs/throttler, helmet, zod or class-validator for all input.
+- API: NestJS, TypeScript strict, PostgreSQL, Prisma, Passport (Google, GitHub), argon2 (argon2id), nodemailer, @nestjs/throttler, helmet, zod for config, zod or class-validator for all input.
 - Web: Angular (standalone components, signals), Angular Router guards, HttpClient interceptors.
 - Dev infra: Docker Compose (Postgres, Mailpit, api, web).
-- Tests: Jest + Supertest (API e2e against a real Postgres), Playwright (a few web flows).
+- Tests: Vitest + Supertest (API e2e against a real Postgres), Vitest for the web unit tests, Playwright (a few web flows). Vitest replaced Jest because NestJS 12 ships as ES modules only, and Vitest is the default runner of both the NestJS and Angular CLIs.
 - CI: GitHub Actions (lint, typecheck, unit, e2e, build, dependency audit).
 
 ## Security rules (hard rules, never break)
@@ -37,7 +37,7 @@ AuthTemplate is a secure-by-default authentication and authorization template. C
 - API modules: `auth`, `users`, `roles` (RBAC), `mail`, `audit`, `health`, `config`. Each module owns its DTOs, service, controller and tests.
 - Business logic lives in services. Controllers only validate, call a service and shape the response.
 - Providers are behind interfaces: `MailProvider` (SMTP default), `OAuthProviderConfig` (Google, GitHub). Adding a provider must not touch core auth code.
-- Config is read once through a typed, validated config module. No `process.env` access outside it.
+- Config is read once through a typed, validated config module. No `process.env` access outside it (enforced by ESLint).
 - The web app never touches tokens in JavaScript. It relies on cookies and a `/auth/me` call.
 - The CLI only copies and edits files from the template. It must not require network access except to install dependencies.
 
@@ -55,9 +55,10 @@ AuthTemplate is a secure-by-default authentication and authorization template. C
 
 MFA/TOTP, passkeys, SAML/enterprise SSO, multi-tenancy, a hosted service, mobile apps.
 
-## Commands (fill in as they are created)
+## Commands
 
-- `pnpm dev` : run everything via Docker Compose
-- `pnpm test` : unit tests
+- `pnpm dev` : build and run everything via Docker Compose, with live reload
+- `pnpm test` : unit tests (API and web)
 - `pnpm test:e2e` : API e2e tests
-- `pnpm lint` and `pnpm typecheck`
+- `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (`pnpm format` fixes formatting)
+- `pnpm build` : production build of both apps
