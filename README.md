@@ -119,6 +119,12 @@ pnpm test:e2e    # API over HTTP against a real Postgres
 
 Each e2e run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
 
+## Pull request reviews
+
+`.github/workflows/pr-review.yml` lets Claude review each pull request when it opens or leaves draft. It checks the change against the security rules in `CLAUDE.md` and against `SPEC.md`, and posts comments. It cannot approve, block or push, and it does not run the code. It can miss problems, so it does not replace the tests or a human review.
+
+It is off until you add a repository secret named `CLAUDE_CODE_OAUTH_TOKEN`. Create the token with `claude setup-token`; reviews then count toward that Claude subscription. Later pushes are not reviewed again. Close and reopen the pull request to get a new review. Delete the workflow file if you do not want this.
+
 ## Versions
 
 Exact versions of all packages are pinned in `package.json` files and `pnpm-lock.yaml`.
