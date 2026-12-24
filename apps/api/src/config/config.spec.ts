@@ -9,6 +9,7 @@ const example = parseEnv(
 
 const production = {
   NODE_ENV: 'production',
+  WEB_ORIGIN: 'https://app.test',
   DATABASE_URL: 'postgresql://app:s3cr3t-db-value@db.internal:5432/app',
   JWT_ACCESS_SECRET: 'k'.repeat(48),
   SMTP_HOST: 'smtp.internal',
@@ -63,6 +64,20 @@ describe('parseConfig', () => {
       `${provider}_CLIENT_SECRET`,
     );
   });
+
+  it('requires WEB_ORIGIN in production and defaults to the dev server elsewhere', () => {
+    expect(() => parseConfig({ ...production, WEB_ORIGIN: undefined })).toThrow(/WEB_ORIGIN/);
+    expect(parseConfig({ ...production, NODE_ENV: 'test', WEB_ORIGIN: undefined })).toMatchObject({
+      WEB_ORIGIN: 'http://localhost:4200',
+    });
+  });
+
+  it.each(['https://app.test/', 'https://app.test/path', 'ftp://app.test', '*'])(
+    'refuses %s as WEB_ORIGIN',
+    (origin) => {
+      expect(() => parseConfig({ ...production, WEB_ORIGIN: origin })).toThrow(/WEB_ORIGIN/);
+    },
+  );
 
   it('refuses a short JWT secret and a non-Postgres URL without echoing the values', () => {
     const env = {
