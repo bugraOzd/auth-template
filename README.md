@@ -143,7 +143,7 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 
 ## How this was built
 
-This project was developed with Claude (Anthropic). I designed the product and wrote the security decisions into a spec together with Claude in chat, then implemented it phase by phase with Claude Code, each phase gated by a definition of done and tests. I reviewed the code and made the final decisions. Commits do not carry AI co-author trailers; this section is the disclosure.
+This project was developed with Claude (Anthropic). I designed the product and wrote the security decisions into a spec together with Claude in chat, then implemented it phase by phase with Claude Code, each phase gated by a definition of done and tests. I reviewed the code and made the final decisions. Commits may or may not carry an AI co-author trailer; this section is the disclosure for all of them.
 
 ## License
 
