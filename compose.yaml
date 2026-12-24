@@ -18,6 +18,23 @@ services:
       timeout: 3s
       retries: 10
 
+  # For `pnpm test:e2e` only. Keeps its data in memory and does not start with the other services.
+  postgres-test:
+    image: postgres:18-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    ports:
+      - 127.0.0.1:5433:5432
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U test']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   mailpit:
     image: axllent/mailpit:v1.35
     ports:
@@ -42,7 +59,7 @@ services:
       mailpit:
         condition: service_started
     healthcheck:
-      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health']
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
       interval: 5s
       timeout: 3s
       retries: 12
@@ -52,6 +69,8 @@ services:
         - action: sync
           path: apps/api/src
           target: /repo/apps/api/src
+        - action: rebuild
+          path: apps/api/prisma
         - action: rebuild
           path: pnpm-lock.yaml
 
