@@ -15,18 +15,16 @@ import { Client, type ClientInfo } from '../common/client-info.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { Session } from './access-token.service.js';
 import { ACCESS_COOKIE, AuthCookies, readCookie, REFRESH_COOKIE } from './auth-cookies.js';
-import { CurrentSession, Public } from './auth.decorators.js';
+import { CREDENTIALS_LIMIT, CurrentSession, Public } from './auth.decorators.js';
 import {
   type LoginDto,
   loginSchema,
+  type MessageResponse,
   type RegisterDto,
   registerSchema,
   type UserResponse,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
-
-/** Per client IP and route. The default for all other routes is set in AppModule. */
-const CREDENTIALS_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
 @Controller('auth')
 export class AuthController {
@@ -41,9 +39,9 @@ export class AuthController {
   @HttpCode(HttpStatus.ACCEPTED)
   async register(
     @Body(new ZodValidationPipe(registerSchema)) body: RegisterDto,
-  ): Promise<{ message: string }> {
+  ): Promise<MessageResponse> {
     await this.auth.register(body);
-    return { message: 'Registration received. If the email address is new, you can now log in.' };
+    return { message: 'Registration received. Check your email for the next step.' };
   }
 
   @Public()

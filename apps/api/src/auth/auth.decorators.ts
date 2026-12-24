@@ -2,6 +2,9 @@ import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestj
 import type { Request } from 'express';
 import type { Session } from './access-token.service.js';
 
+/** For routes that take a password or cause a mail, per client IP and route. */
+export const CREDENTIALS_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+
 export const IS_PUBLIC = 'isPublic';
 
 /** Opts a route out of the global auth guard. Every other route needs a valid session. */

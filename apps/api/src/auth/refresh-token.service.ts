@@ -1,21 +1,19 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { ClientInfo } from '../common/client-info.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { createToken, hashToken } from '../common/opaque-token.js';
+import type { Prisma, User } from '../generated/prisma/client.js';
+import { lockUser } from '../prisma/lock-user.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Session } from './access-token.service.js';
 
-const TOKEN_BYTES = 32;
 export const REFRESH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface IssuedToken extends Session {
   /** The plain token. It goes into the cookie and nowhere else. */
   token: string;
 }
-
-/** SHA-256 is enough here: the input is 32 random bytes, so it cannot be guessed offline. */
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class RefreshTokenService {
@@ -24,10 +22,22 @@ export class RefreshTokenService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Starts a new family. Called once per login. */
-  async startFamily(userId: string, client: ClientInfo): Promise<IssuedToken> {
-    const { issued } = await this.create(this.prisma, { userId, familyId: randomUUID() }, client);
-    return issued;
+  /**
+   * Starts a new family. Called once per login, with the user whose password was just checked.
+   * Returns null when the account was deactivated or got another password in the meantime.
+   */
+  async startFamily(
+    { id: userId, passwordHash }: Pick<User, 'id' | 'passwordHash'>,
+    client: ClientInfo,
+  ): Promise<IssuedToken | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      const unchanged = await tx.user.count({
+        where: { id: userId, passwordHash, isActive: true },
+      });
+      if (!unchanged) return null;
+      return (await this.create(tx, { userId, familyId: randomUUID() }, client)).issued;
+    });
   }
 
   /**
@@ -42,17 +52,17 @@ export class RefreshTokenService {
 
     // The callback returns null instead of throwing, so that a revocation is committed.
     return this.prisma.$transaction(async (tx) => {
-      await this.lockFamily(tx, known.familyId);
+      await lockUser(tx, known.userId);
       // Read again: another request may have used the token before this one got the lock.
       const current = await tx.refreshToken.findUnique({
         where: { tokenHash },
         include: { user: { select: { isActive: true } } },
       });
       if (!current) return null;
-      const { id, userId, familyId } = current;
+      const { userId, familyId } = current;
 
       if (current.replacedById) {
-        await this.revokeActive(tx, familyId);
+        await this.revoke(tx, { familyId });
         await this.audit.record(
           { event: 'refresh_token_reuse', userId, client, metadata: { familyId } },
           tx,
@@ -61,39 +71,66 @@ export class RefreshTokenService {
       }
       if (current.revokedAt || current.expiresAt <= new Date()) return null;
       if (!current.user.isActive) {
-        await this.revokeActive(tx, familyId);
+        await this.revoke(tx, { familyId });
         return null;
       }
-
-      const next = await this.create(tx, { userId, familyId }, client);
-      await tx.refreshToken.update({
-        where: { id },
-        data: { revokedAt: new Date(), replacedById: next.id },
-      });
-      return next.issued;
-    });
-  }
-
-  async revokeFamily(familyId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await this.lockFamily(tx, familyId);
-      await this.revokeActive(tx, familyId);
+      return this.replace(tx, current, client);
     });
   }
 
   /**
-   * Every change to a family takes this lock first. Without it, a revocation could miss a
-   * successor that a rotation running at the same time has not committed yet.
+   * Replaces the active token of a session without seeing it: the refresh cookie only reaches
+   * the refresh endpoint. Returns null when the session has ended. Needs the user lock.
    */
-  private async lockFamily(tx: Prisma.TransactionClient, familyId: string): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${familyId}, 0))`;
+  async rotateSession(
+    tx: Prisma.TransactionClient,
+    { userId, familyId }: Session,
+    client: ClientInfo,
+  ): Promise<IssuedToken | null> {
+    const current = await tx.refreshToken.findFirst({
+      where: { userId, familyId, revokedAt: null, expiresAt: { gt: new Date() } },
+    });
+    return current && this.replace(tx, current, client);
   }
 
-  private async revokeActive(tx: Prisma.TransactionClient, familyId: string): Promise<void> {
+  /** Ends one session. */
+  async revokeFamily({ userId, familyId }: Session): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      await this.revoke(tx, { familyId });
+    });
+  }
+
+  /** Ends all sessions of a user, or all but one. Needs the user lock. */
+  async revokeAll(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    exceptFamilyId?: string,
+  ): Promise<void> {
+    await this.revoke(tx, { userId, familyId: { not: exceptFamilyId } });
+  }
+
+  private async revoke(
+    tx: Prisma.TransactionClient,
+    where: Prisma.RefreshTokenWhereInput,
+  ): Promise<void> {
     await tx.refreshToken.updateMany({
-      where: { familyId, revokedAt: null },
+      where: { ...where, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  private async replace(
+    tx: Prisma.TransactionClient,
+    { id, ...session }: Session & { id: string },
+    client: ClientInfo,
+  ): Promise<IssuedToken> {
+    const next = await this.create(tx, session, client);
+    await tx.refreshToken.update({
+      where: { id },
+      data: { revokedAt: new Date(), replacedById: next.id },
+    });
+    return next.issued;
   }
 
   private async create(
@@ -101,15 +138,10 @@ export class RefreshTokenService {
     { userId, familyId }: Session,
     client: ClientInfo,
   ): Promise<{ id: string; issued: IssuedToken }> {
-    const token = randomBytes(TOKEN_BYTES).toString('base64url');
+    const { token, tokenHash } = createToken();
+    const expiresAt = new Date(Date.now() + REFRESH_LIFETIME_MS);
     const { id } = await tx.refreshToken.create({
-      data: {
-        userId,
-        familyId,
-        tokenHash: hashToken(token),
-        expiresAt: new Date(Date.now() + REFRESH_LIFETIME_MS),
-        ...client,
-      },
+      data: { userId, familyId, tokenHash, expiresAt, ...client },
     });
     return { id, issued: { token, userId, familyId } };
   }

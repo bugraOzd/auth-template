@@ -1,9 +1,11 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { ClientInfo } from '../common/client-info.js';
+import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import type { User } from '../generated/prisma/client.js';
 import { UsersService } from '../users/users.service.js';
 import { AccessTokenService, type Session } from './access-token.service.js';
+import { AccountMailService } from './account-mail.service.js';
 import type { LoginDto, RegisterDto, UserResponse } from './auth.dto.js';
 import { PasswordService } from './password.service.js';
 import { type IssuedToken, RefreshTokenService } from './refresh-token.service.js';
@@ -16,17 +18,23 @@ export interface SessionTokens {
 @Injectable()
 export class AuthService {
   constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly users: UsersService,
     private readonly passwords: PasswordService,
     private readonly accessTokens: AccessTokenService,
     private readonly refreshTokens: RefreshTokenService,
+    private readonly mails: AccountMailService,
     private readonly audit: AuditService,
   ) {}
 
-  /** Does the same work for a new and a taken email, and does not report which one it was. */
+  /**
+   * Does the same work for a new and a taken email. Only the owner of the address learns which
+   * one it was, by mail.
+   */
   async register({ email, password, displayName }: RegisterDto): Promise<void> {
     const passwordHash = await this.passwords.hash(password);
-    await this.users.createIfEmailIsFree({ email, displayName, passwordHash });
+    const created = await this.users.createIfEmailIsFree({ email, displayName, passwordHash });
+    this.mails.registered(email, created);
   }
 
   async login(
@@ -36,18 +44,17 @@ export class AuthService {
     const user = await this.users.findByEmail(email);
     const passwordMatches = await this.passwords.verify(user?.passwordHash, password);
 
-    if (!user || !passwordMatches || !user.isActive) {
-      const reason = !user ? 'unknown_email' : !passwordMatches ? 'wrong_password' : 'inactive';
-      await this.audit.record({
-        event: 'login_failure',
-        userId: user?.id,
-        client,
-        metadata: { reason },
-      });
-      throw new UnauthorizedException('Invalid email or password');
+    if (!user) return this.refuseLogin('unknown_email', client);
+    if (!passwordMatches) return this.refuseLogin('wrong_password', client, user.id);
+    if (!user.isActive) return this.refuseLogin('inactive', client, user.id);
+    if (this.config.REQUIRE_EMAIL_VERIFICATION && !user.emailVerifiedAt) {
+      // The answer must not mention verification: that would show that the account exists.
+      this.mails.verification(user.email);
+      return this.refuseLogin('email_not_verified', client, user.id);
     }
 
-    const issued = await this.refreshTokens.startFamily(user.id, client);
+    const issued = await this.refreshTokens.startFamily(user, client);
+    if (!issued) return this.refuseLogin('account_changed', client, user.id);
     await this.audit.record({ event: 'login_success', userId: user.id, client });
     return { user: toUserResponse(user), tokens: await this.toTokens(issued) };
   }
@@ -61,13 +68,19 @@ export class AuthService {
   /** Works with an expired access token too, as long as its signature is valid. */
   async logout(accessToken: string): Promise<void> {
     const session = await this.accessTokens.verifyIgnoringExpiry(accessToken);
-    if (session) await this.refreshTokens.revokeFamily(session.familyId);
+    if (session) await this.refreshTokens.revokeFamily(session);
   }
 
   async me({ userId }: Session): Promise<UserResponse> {
     const user = await this.users.findActiveById(userId);
     if (!user) throw new UnauthorizedException();
     return toUserResponse(user);
+  }
+
+  /** The reason goes into the audit log only. The client always gets the same answer. */
+  private async refuseLogin(reason: string, client: ClientInfo, userId?: string): Promise<never> {
+    await this.audit.record({ event: 'login_failure', userId, client, metadata: { reason } });
+    throw new UnauthorizedException('Invalid email or password');
   }
 
   private async toTokens({ token, ...session }: IssuedToken): Promise<SessionTokens> {

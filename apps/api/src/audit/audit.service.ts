@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../common/client-info.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-export type AuditEvent = 'login_success' | 'login_failure' | 'refresh_token_reuse';
+export type AuditEvent =
+  | 'login_success'
+  | 'login_failure'
+  | 'refresh_token_reuse'
+  | 'email_verified'
+  | 'password_reset'
+  | 'password_change'
+  | 'password_change_failure';
 
 export interface AuditEntry {
   event: AuditEvent;
