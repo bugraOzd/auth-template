@@ -44,6 +44,7 @@ AuthTemplate is a secure-by-default authentication and authorization template. C
 ## Working style
 
 - Small, focused commits. Conventional commit style (`feat:`, `fix:`, `test:`, `docs:`).
+- **No AI attribution in commits.** Never add `Co-Authored-By: Claude` (or any similar trailer), "Generated with Claude Code" lines or emoji signatures to commit messages, PR descriptions or code comments. If a tool adds such a trailer by default, remove it before committing. (Claude's involvement is disclosed once, in the README, instead.)
 - Each phase ends with its "Definition of done" in `SPEC.md`. Do not start the next phase until it passes. Run lint, typecheck and tests before declaring done.
 - Write tests with the feature, especially for the security rules above (token reuse, expired token, wrong password, enumeration).
 - No unmeasured claims in docs (no "blazing fast", no "military-grade"). State what is implemented and what is not.
