@@ -1,36 +1,26 @@
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { APP_CONFIG, parseConfig } from '../src/config/config.js';
+import { createApp } from './support/app.js';
 
-describe('GET /health', () => {
+describe('GET /api/health', () => {
   let app: INestApplication<Server>;
 
   beforeAll(async () => {
-    const config = parseConfig({
-      NODE_ENV: 'test',
-      DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
-      JWT_ACCESS_SECRET: 'test-only-secret-that-is-long-enough',
-      SMTP_HOST: 'localhost',
-      SMTP_PORT: '1025',
-      MAIL_FROM: 'no-reply@example.com',
-    });
-    const module = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(APP_CONFIG)
-      .useValue(config)
-      .compile();
-    app = module.createNestApplication();
-    await app.init();
+    // Nothing listens on this port: the liveness check must not depend on the database.
+    app = await createApp({ env: { DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/none' } });
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('returns ok', async () => {
-    await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' });
+  it('returns ok without a session or a database', async () => {
+    await request(app.getHttpServer()).get('/api/health').expect(200, { status: 'ok' });
+  });
+
+  it('is not served without the /api prefix', async () => {
+    await request(app.getHttpServer()).get('/health').expect(404);
   });
 });

@@ -3,8 +3,12 @@ packages:
   - packages/*
 
 # Install scripts stay blocked. These packages ship prebuilt binaries and work without them.
+# The Prisma CLI downloads its schema engine the first time a migration command needs it.
 allowBuilds:
   '@parcel/watcher': false
+  '@prisma/engines': false
+  argon2: false
   esbuild: false
   lmdb: false
   msgpackr-extract: false
+  prisma: false

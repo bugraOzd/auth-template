@@ -18,6 +18,8 @@ const OAUTH_PAIRS = [
   ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
 ] as const;
 
+const DEV_WEB_ORIGIN = 'http://localhost:4200';
+
 const port = z.coerce.number().int().min(1).max(65535);
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -26,6 +28,13 @@ const configSchema = z
     // Defaults to production so that a deployment that forgets NODE_ENV gets the strict checks.
     NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
     PORT: port.default(3000),
+    // The only origin that CORS allows. Required in production, see below.
+    WEB_ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .refine((value) => URL.canParse(value) && new URL(value).origin === value, {
+        error: 'must be an origin without a path, for example https://app.example.com',
+      })
+      .optional(),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     JWT_ACCESS_SECRET: z.string().min(32),
     COOKIE_SECURE: flag.default(true),
@@ -62,7 +71,11 @@ const configSchema = z
     if (!config.COOKIE_SECURE) {
       reject('COOKIE_SECURE', 'must be true in production');
     }
-  });
+    if (!config.WEB_ORIGIN) {
+      reject('WEB_ORIGIN', 'is required in production');
+    }
+  })
+  .transform((config) => ({ ...config, WEB_ORIGIN: config.WEB_ORIGIN ?? DEV_WEB_ORIGIN }));
 
 export type AppConfig = Readonly<z.infer<typeof configSchema>>;
 

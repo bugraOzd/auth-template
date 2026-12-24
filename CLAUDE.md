@@ -23,7 +23,7 @@ AuthTemplate is a secure-by-default authentication and authorization template. C
 
 1. **No custom cryptography.** Use argon2 for passwords, Node `crypto.randomBytes` for tokens, `jose` or `@nestjs/jwt` for JWT. No homemade hashing, signing or comparison.
 2. **No secrets in the repo.** Only `.env.example` with placeholder values. `.env` is gitignored. The app must refuse to start in production if a required secret is missing or still a placeholder.
-3. **Never store tokens in plain text.** Refresh, verification and reset tokens are stored hashed (SHA-256 of a 32-byte random value). Compare in constant time.
+3. **Never store tokens in plain text.** Refresh, verification and reset tokens are stored hashed (SHA-256 of a 32-byte random value). Finding a token by its SHA-256 hash in the database is allowed, because the lookup only compares hashes of random values. Any comparison in application code must be constant-time.
 4. **Never log secrets or PII.** No passwords, tokens, cookies or full emails in logs. Mask emails.
 5. **Generic errors on auth endpoints.** Login, password reset and registration must not reveal whether an email exists (same response and similar timing).
 6. **Validate every input** at the controller boundary with a whitelist DTO. Unknown fields are rejected.
@@ -60,5 +60,8 @@ MFA/TOTP, passkeys, SAML/enterprise SSO, multi-tenancy, a hosted service, mobile
 - `pnpm dev` : build and run everything via Docker Compose, with live reload
 - `pnpm test` : unit tests (API and web)
 - `pnpm test:e2e` : API e2e tests
+- `pnpm db:generate` : create the Prisma client (needed after install and after schema changes)
+- `pnpm db:migrate --name <change>` : create and apply a migration in development
+- `pnpm db:deploy` : apply existing migrations
 - `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (`pnpm format` fixes formatting)
 - `pnpm build` : production build of both apps

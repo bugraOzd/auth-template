@@ -14,6 +14,7 @@ FROM base AS api
 RUN pnpm install --frozen-lockfile --filter @auth-template/api
 COPY --chown=node:node apps/api apps/api
 WORKDIR /repo/apps/api
+RUN pnpm run db:generate
 CMD ["pnpm", "run", "dev"]
 
 FROM base AS web
