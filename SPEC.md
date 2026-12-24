@@ -20,6 +20,10 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Password policy | Min 10 chars, max 128, check against a small common-password list; no composition rules | NIST-style guidance |
 | Email | `MailProvider` interface, SMTP via nodemailer; Mailpit in dev | Provider-agnostic |
 | Social login | Passport Google and GitHub strategies, account linking by verified email | Proven libraries |
+| Social login flow | `state` and PKCE (S256), both kept in a 10-minute httpOnly cookie that is limited to the callback path. The provider's tokens are not stored | Binds the callback to the browser that started the login; no server-side session needed |
+| Social login and an unverified local account | Link, and in the same transaction remove the password, end all sessions, delete open mail links, replace the display name and mark the email verified | Anyone can register an address they do not own. The provider has shown who owns it, so nothing set before may give access. The owner can set a password through the reset |
+| One account per provider | A user has at most one Google and one GitHub account. Another one with the same email is refused | An address can be given to a new person. Unlinking is unambiguous |
+| Unlinking | Refused while it is the last way to log in | Nobody can lock themselves out |
 | RBAC | Users have roles; roles have permissions (`resource:action`); guard checks permissions | Flexible, simple |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
@@ -34,7 +38,7 @@ Check current library versions before installing. Record exact versions in the R
 
 - `User`: id (uuid), email (unique, lowercased), emailVerifiedAt, passwordHash (nullable for social-only), displayName, isActive, createdAt, updatedAt.
 - `Role`: id, name (unique), description. `Permission`: id, key (unique, e.g. `users:read`). `RolePermission`, `UserRole` join tables.
-- `OAuthAccount`: id, userId, provider, providerAccountId (unique per provider).
+- `OAuthAccount`: id, userId, provider (unique per user), providerAccountId (unique per provider).
 - `RefreshToken`: id, userId, familyId, tokenHash (unique), expiresAt, revokedAt, replacedById, userAgent, ip, createdAt.
 - `EmailToken`: id, userId, type (`VERIFY` | `RESET`), tokenHash, expiresAt, usedAt.
 - `AuditLog`: id, userId (nullable), event, ip, userAgent, metadata (json, no secrets), createdAt.
@@ -44,7 +48,7 @@ Check current library versions before installing. Record exact versions in the R
 
 Every path starts with `/api`, in every environment.
 
-Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback.
+Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback, `DELETE /api/auth/google` and `DELETE /api/auth/github` (unlink).
 Users/RBAC (permission-protected): `GET /api/users`, `PATCH /api/users/:id`, `PUT /api/users/:id/roles`, `GET /api/roles`, `POST /api/roles`, `PUT /api/roles/:id/permissions`, `GET /api/audit`.
 Ops: `GET /api/health`. OpenAPI docs at `/api/docs` (disabled in production by default).
 

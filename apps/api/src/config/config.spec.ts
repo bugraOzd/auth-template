@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { github } from '../auth/oauth/github.provider.js';
+import { google } from '../auth/oauth/google.provider.js';
 import { parseConfig } from './config.js';
 
 const example = parseEnv(
@@ -20,6 +22,11 @@ const production = {
 describe('parseConfig', () => {
   it('accepts an unedited .env.example in development', () => {
     expect(parseConfig(example)).toMatchObject({ NODE_ENV: 'development', PORT: 3000 });
+  });
+
+  it('turns no login provider on in an unedited .env.example', () => {
+    const config = parseConfig(example);
+    expect([google, github].map((provider) => provider.credentials(config))).toEqual([null, null]);
   });
 
   it('refuses an unedited .env.example in production', () => {

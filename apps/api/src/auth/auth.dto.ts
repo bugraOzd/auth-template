@@ -3,6 +3,7 @@ import { COMMON_PASSWORDS } from './common-passwords.js';
 
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 128;
+export const DISPLAY_NAME_MAX = 100;
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -16,7 +17,7 @@ const newPassword = z
 export const registerSchema = z.strictObject({
   email,
   password: newPassword,
-  displayName: z.string().trim().min(1).max(100),
+  displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX),
 });
 export type RegisterDto = z.infer<typeof registerSchema>;
 
@@ -27,7 +28,7 @@ export const loginSchema = z.strictObject({
 });
 export type LoginDto = z.infer<typeof loginSchema>;
 
-/** Resend-verification and forgot-password. */
+/** Resend-verification, forgot-password, and the address a login provider reports. */
 export const emailSchema = z.strictObject({ email });
 export type EmailDto = z.infer<typeof emailSchema>;
 

@@ -9,7 +9,10 @@ export type AuditEvent =
   | 'email_verified'
   | 'password_reset'
   | 'password_change'
-  | 'password_change_failure';
+  | 'password_change_failure'
+  | 'password_removed'
+  | 'oauth_linked'
+  | 'oauth_unlinked';
 
 export interface AuditEntry {
   event: AuditEvent;

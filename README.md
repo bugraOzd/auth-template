@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 2 are built: the API has registration, email verification, login, sessions, password reset and password change. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There is no social login or role check. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 3 are built: the API has registration, email verification, login, sessions, password reset, password change, and login with Google and GitHub. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There is no role check. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -14,14 +14,14 @@ Built, with e2e tests:
 
 - Registration and login with email and password
 - Email verification, password reset and password change, with single-use links
+- Google and GitHub login, each enabled only when its keys are set, tested against a mocked provider
 - httpOnly cookie sessions with refresh-token rotation and reuse detection
 - Authentication required on every route that does not opt out
 - Rate limiting, secure headers, CORS for one origin, CSRF header check, input validation
-- Audit rows for logins, refresh-token reuse, email verification and password changes
+- Audit rows for logins, refresh-token reuse, email verification, password changes, and linked or unlinked providers
 
 Planned:
 
-- Google and GitHub login (enabled only when keys are set)
 - Role-based access control with permissions
 - Audit rows for role changes
 - Angular app: auth pages, profile, admin pages
@@ -61,8 +61,8 @@ All variables are validated at startup. Those for features that are not built ye
 | `JWT_ACCESS_SECRET` | Signs access tokens (random value, at least 32 characters) |
 | `COOKIE_SECURE` | Defaults to `true`. The API refuses `false` in production |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Mail delivery. Port 465 uses TLS from the start, other ports STARTTLS. In production, mail is not sent without TLS. `SMTP_USER` and `SMTP_PASS` are optional, but must be set together |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub login |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login, see [Social login](#social-login) |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub login, see [Social login](#social-login) |
 | `REQUIRE_EMAIL_VERIFICATION` | Defaults to `true`: login needs a verified email. With `false`, registering and then logging in shows whether an address was free |
 | `SEED_ADMIN_EMAIL` | First admin account |
 
@@ -84,9 +84,33 @@ State-changing requests need an `X-Requested-With` header with any value.
 | `POST /api/auth/reset-password` | 204 | Body: `token`, `password`. Verifies the email and ends all sessions |
 | `POST /api/auth/change-password` | 204 | Needs a session. Body: `currentPassword`, `newPassword`. Ends all other sessions and replaces both cookies |
 | `GET /api/auth/me` | 200 | The logged-in user |
+| `GET /api/auth/google`, `GET /api/auth/github` | 302 | Open it in the browser, not with a script. Redirects to the provider. 404 without keys |
+| `GET /api/auth/<provider>/callback` | 302 | Sets both cookies and redirects to `WEB_ORIGIN`, or to `/login?error=<code>` |
+| `DELETE /api/auth/google`, `DELETE /api/auth/github` | 204 | Needs a session. Unlinks the provider. 409 if it is the only way to log in |
 | `GET /api/health` | 200 | Liveness only |
 
-Refresh, logout and me allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+Refresh, logout, me and unlinking allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+
+### Social login
+
+Create an OAuth client at [Google](https://console.cloud.google.com/apis/credentials) (type "Web application") or an [OAuth app at GitHub](https://github.com/settings/developers), and set the ID and secret in `.env`. The callback URL is `<WEB_ORIGIN>/api/auth/google/callback` or `<WEB_ORIGIN>/api/auth/github/callback`, so for local development `http://localhost:4200/api/auth/google/callback`. The API must be reachable under `/api` on `WEB_ORIGIN`.
+
+What happens after the provider confirms who the user is:
+
+| Situation | Result |
+|---|---|
+| The provider account is already linked | Login |
+| The provider has not verified the email | Refused, whether or not a local account exists |
+| No local account has this email | A new account without a password |
+| A verified local account has this email | Linked. Password and sessions stay |
+| An unverified local account has this email | Linked, but its password, sessions and open mail links are removed, because someone else may have registered it |
+| The local account is linked to another account of the same provider | Refused |
+
+A user without a password can set one through the password reset. After unlinking, logging in with the same provider and email links it again.
+
+The error codes for the login page are `oauth_cancelled`, `oauth_email_not_verified` and `oauth_failed`. The exact reason of a failure is in the audit log. **The login page does not exist yet (phase 6).**
+
+The e2e tests run the real Passport strategies against a local stand-in for both providers. To add a provider, implement `OAuthProviderConfig` in `apps/api/src/auth/oauth`, add it to `oauth-providers.ts`, and add its keys to the configuration.
 
 ### Mails
 
@@ -105,6 +129,7 @@ Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pn
 - **Sessions:** 15-minute access token and a rotating refresh token in httpOnly cookies. JavaScript never sees a token. Reusing an old refresh token revokes the whole token family. After logout, a copied access token stays valid until it expires.
 - **Passwords:** argon2id (64 MiB, 3 passes, 4 lanes), 10 to 128 characters, a small common-password list, no composition rules.
 - **No account enumeration:** every auth route responds the same for known and unknown emails. Login and register do the same hashing work, and mails are looked up and sent after the response. This needs `REQUIRE_EMAIL_VERIFICATION` to stay on. The response times themselves are not measured.
+- **Social login:** `state` and PKCE bind the callback to the browser that started it. Accounts are found by the provider's permanent ID, never by email once linked. Provider tokens are used once to read the profile and not stored.
 - **Authorization:** deny by default; public routes opt out explicitly.
 
 Undecided points and their current defaults are in `docs/OPEN_QUESTIONS.md`. Details and the threat model will live in `docs/SECURITY.md`.
@@ -150,6 +175,9 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 | helmet | 9.0.0 |
 | cookie-parser | 1.4.7 |
 | nodemailer | 11.1.0 |
+| passport | 0.7.0 |
+| passport-google-oauth20 | 2.0.0 |
+| passport-github2 | 0.1.12 |
 | zod | 4.6.7 |
 | Vitest | 5.1.2 |
 | PostgreSQL | 18 |
