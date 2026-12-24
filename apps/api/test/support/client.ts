@@ -52,6 +52,17 @@ export class ApiClient {
     return this.post('register', { email, password, displayName: 'Test User' });
   }
 
+  get(path: string, cookie = '') {
+    return request(this.app.getHttpServer()).get(`/api/auth/${path}`).set('Cookie', cookie);
+  }
+
+  unlink(accessToken: string, provider: string) {
+    return request(this.app.getHttpServer())
+      .delete(`/api/auth/${provider}`)
+      .set('X-Requested-With', 'test')
+      .set('Cookie', `access_token=${accessToken}`);
+  }
+
   login(email: string, password = PASSWORD) {
     return this.post('login', { email, password });
   }

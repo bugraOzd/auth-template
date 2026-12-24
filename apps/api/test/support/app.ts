@@ -5,6 +5,7 @@ import { ThrottlerStorage } from '@nestjs/throttler';
 import { inject } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { setupApp } from '../../src/app.setup.js';
+import { OAUTH_PROVIDERS, type OAuthProviderConfig } from '../../src/auth/oauth/oauth-provider.js';
 import { APP_CONFIG, parseConfig } from '../../src/config/config.js';
 import { MAILPIT_SMTP } from './mailpit.js';
 
@@ -21,12 +22,17 @@ interface Options {
   /** Off by default, because the tests send more logins per minute than a client may. */
   rateLimit?: boolean;
   controllers?: Type[];
+  /** Stand-ins for Google and GitHub. Without them, no test can reach the real ones. */
+  oauthProviders?: OAuthProviderConfig[];
 }
 
 /** Starts the real application against the test database of this run. */
-export async function createApp({ env, rateLimit = false, controllers }: Options = {}): Promise<
-  INestApplication<Server>
-> {
+export async function createApp({
+  env,
+  rateLimit = false,
+  controllers,
+  oauthProviders,
+}: Options = {}): Promise<INestApplication<Server>> {
   const config = parseConfig({
     NODE_ENV: 'test',
     WEB_ORIGIN,
@@ -39,6 +45,7 @@ export async function createApp({ env, rateLimit = false, controllers }: Options
   const builder = Test.createTestingModule({ imports: [AppModule], controllers })
     .overrideProvider(APP_CONFIG)
     .useValue(config);
+  if (oauthProviders) builder.overrideProvider(OAUTH_PROVIDERS).useValue(oauthProviders);
   if (!rateLimit) builder.overrideProvider(ThrottlerStorage).useValue(unlimited);
 
   const app = (await builder.compile()).createNestApplication<INestApplication<Server>>();

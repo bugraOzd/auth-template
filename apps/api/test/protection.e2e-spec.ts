@@ -51,6 +51,10 @@ describe('request protection', () => {
       .expect(403);
   });
 
+  it('rejects unlinking a provider without the X-Requested-With header', async () => {
+    await request(app.getHttpServer()).delete('/api/auth/google').expect(403);
+  });
+
   it('allows only the web origin through CORS', async () => {
     const preflight = (origin: string) =>
       request(app.getHttpServer())
@@ -103,6 +107,12 @@ describe('rate limit', () => {
   it('blocks the 11th password change within a minute, with or without a session', async () => {
     for (let attempt = 0; attempt < 10; attempt++) await api.post('change-password').expect(401);
     await api.post('change-password').expect(429);
+  });
+
+  it.each(['google', 'google/callback?code=x'])('blocks the 11th GET %s', async (path) => {
+    // The provider is off here. The limit is checked before that.
+    for (let attempt = 0; attempt < 10; attempt++) await api.get(path).expect(404);
+    await api.get(path).expect(429);
   });
 
   it('gives other routes a higher limit', async () => {
