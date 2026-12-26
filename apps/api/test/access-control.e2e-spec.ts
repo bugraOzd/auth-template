@@ -178,12 +178,13 @@ describe('access control', () => {
     });
 
     it('records nothing for 401 or a missing X-Requested-With header', async () => {
-      const count = () => prisma.auditLog.count({ where: { event: 'access_denied' } });
-      const before = await count();
       const admin = await api.signUpWithRoles('admin');
+      // Not the rows of other users, because other test files write some at the same time.
+      const where = { event: 'access_denied', OR: [{ userId: admin.id }, { userId: null }] };
+      const before = await prisma.auditLog.count({ where });
       await api.send('get', 'users').expect(401);
       await api.send('post', 'roles', admin, {}).unset('X-Requested-With').expect(403);
-      expect(await count()).toBe(before);
+      expect(await prisma.auditLog.count({ where })).toBe(before);
     });
 
     it('still answers 403 when the row cannot be written', async () => {

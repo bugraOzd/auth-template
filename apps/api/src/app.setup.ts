@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -35,6 +36,8 @@ function noStore(_request: Request, response: Response, next: NextFunction): voi
 export function setupApp(app: INestApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.setGlobalPrefix(API_PREFIX);
+  // Decides `request.ip`, which the rate limits and audit rows use.
+  (app as NestExpressApplication).set('trust proxy', config.TRUST_PROXY_HOPS);
   app.use(securityHeaders);
   app.use(noStore);
   app.enableCors({

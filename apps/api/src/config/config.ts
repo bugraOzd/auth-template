@@ -39,6 +39,9 @@ const configSchema = z
         error: 'must be an origin without a path, for example https://app.example.com',
       })
       .optional(),
+    // How many proxies in front of the API add to X-Forwarded-For. With 0, the header is ignored.
+    // A number that is too high lets clients choose their own IP.
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     JWT_ACCESS_SECRET: z.string().min(32),
     COOKIE_SECURE: flag.default(true),

@@ -1,4 +1,5 @@
-# Local development stack. Ports are published on 127.0.0.1 only.
+# Local development stack. Ports are published on 127.0.0.1 only. For production, see
+# compose.production.yaml.
 name: auth-template
 
 services:
@@ -71,7 +72,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
-      start_period: 20s
+      # The first start also creates the tables and builds the API.
+      start_period: 120s
     develop:
       watch:
         - action: sync

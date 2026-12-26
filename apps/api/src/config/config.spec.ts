@@ -44,6 +44,17 @@ describe('parseConfig', () => {
     });
   });
 
+  it('trusts no proxy unless told how many there are', () => {
+    expect(parseConfig(production).TRUST_PROXY_HOPS).toBe(0);
+    expect(parseConfig({ ...production, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);
+    // Express would trust every address with `true`.
+    for (const value of ['true', '-1', '1.5']) {
+      expect(() => parseConfig({ ...production, TRUST_PROXY_HOPS: value })).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
+    }
+  });
+
   it('lowercases SEED_ADMIN_EMAIL, because emails are stored that way', () => {
     const config = parseConfig({ ...production, SEED_ADMIN_EMAIL: 'Owner@App.test' });
     expect(config.SEED_ADMIN_EMAIL).toBe('owner@app.test');

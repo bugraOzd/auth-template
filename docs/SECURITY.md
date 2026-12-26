@@ -1,6 +1,6 @@
 # Security
 
-What the API and the web app protect against, how, and what they do not cover. Written at the end of phase 5 and extended in phase 6 for the web app. There are no production images yet (phase 7), so nothing here covers how the web app is served.
+What the API and the web app protect against, how, and what they do not cover. Written at the end of phase 5, extended in phase 6 for the web app and in phase 7 for the production images.
 
 This is a self-assessment by the author. Nobody independent has reviewed or tested this project. "Tested" means that an automated test in the repository checks it. Test files are in `apps/api/test` unless a path is given. `web:` stands for `apps/web/src/app` and `browser:` for `apps/web/e2e`.
 
@@ -22,7 +22,7 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 ## Trust boundaries
 
-1. **Browser to API.** Everything in a request is untrusted, including cookies, headers and the IP in forwarding headers, which is ignored.
+1. **Browser to API.** Everything in a request is untrusted, including cookies, headers and the IP in forwarding headers, which is ignored unless `TRUST_PROXY_HOPS` says how many proxies to trust.
 2. **Login provider to API.** The browser carries the callback, so `code` and `state` are untrusted. The profile is fetched from the provider over TLS and trusted for the account ID and the verified email.
 3. **API to PostgreSQL and SMTP.** Trusted. Whoever can write to the database controls the application.
 4. **Mailbox of the user.** Whoever can read it can reset the password.
@@ -57,7 +57,7 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 | Threat                             | Defense                                                                                               | Tested in                  | What remains                                                 |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------ |
-| Denying a login or an admin action | Audit rows with user, IP, user agent and time. Rows about changes are written in the same transaction | `auth`, `admin`, `session` | Behind a proxy the IP is that of the proxy                   |
+| Denying a login or an admin action | Audit rows with user, IP, user agent and time. Rows about changes are written in the same transaction | `auth`, `admin`, `session` | Behind a proxy, `TRUST_PROXY_HOPS` must be right             |
 | Hiding tracks                      | No route changes or deletes audit rows                                                                |                            | The database user of the API can. There is no copy elsewhere |
 
 ### Information disclosure
@@ -94,23 +94,23 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 ### The web app
 
-| Threat                                            | Defense                                                                               | Tested in                                       | What remains                                                                                                                        |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A script in the page steals the tokens            | They are in httpOnly cookies. The app stores nothing in the browser                   | `browser: account`                              | A script that runs in the page can still send requests as the user. There is no Content-Security-Policy for the pages yet (phase 7) |
-| Text from users or the API runs as HTML           | Angular escapes it. No `innerHTML` and no bypass of the sanitizer                     |                                                 | No test of its own                                                                                                                  |
-| A link that leads to another site after the login | Only paths inside the app are accepted as `returnUrl`                                 | `web: session/guards.spec.ts`                   |                                                                                                                                     |
-| A link that shows a made-up message               | Error codes in the address choose between fixed texts. Notices are not in the address | `web: auth/pages.spec.ts`                       |                                                                                                                                     |
-| A mail link in the history or in a copied address | The token is removed from the address at once                                         | `web: auth/pages.spec.ts`, `browser: account`   | Until then, a browser extension or history sync can see it                                                                          |
-| A mail scanner that opens the verification link   | The page waits for a click                                                            | `web: auth/pages.spec.ts`                       | A scanner that also clicks                                                                                                          |
-| Showing one user while acting as another          | All tabs load again when someone logs in or out                                       | `browser: session`                              |                                                                                                                                     |
-| Seeing admin pages without the permission         | Guards and hidden links are for convenience. The API refuses the data                 | `web: session/guards.spec.ts`, `access-control` | The code of the pages can be downloaded by anyone. It contains no data                                                              |
+| Threat                                            | Defense                                                                               | Tested in                                       | What remains                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A script in the page steals the tokens            | They are in httpOnly cookies. The app stores nothing in the browser                   | `browser: account`                              | A script that runs in the page can still send requests as the user. The Content-Security-Policy of the production image allows no foreign scripts and no requests to other origins |
+| Text from users or the API runs as HTML           | Angular escapes it. No `innerHTML` and no bypass of the sanitizer                     |                                                 | No test of its own                                                                                                                                                                 |
+| A link that leads to another site after the login | Only paths inside the app are accepted as `returnUrl`                                 | `web: session/guards.spec.ts`                   |                                                                                                                                                                                    |
+| A link that shows a made-up message               | Error codes in the address choose between fixed texts. Notices are not in the address | `web: auth/pages.spec.ts`                       |                                                                                                                                                                                    |
+| A mail link in the history or in a copied address | The token is removed from the address at once                                         | `web: auth/pages.spec.ts`, `browser: account`   | Until then, a browser extension or history sync can see it                                                                                                                         |
+| A mail scanner that opens the verification link   | The page waits for a click                                                            | `web: auth/pages.spec.ts`                       | A scanner that also clicks                                                                                                                                                         |
+| Showing one user while acting as another          | All tabs load again when someone logs in or out                                       | `browser: session`                              |                                                                                                                                                                                    |
+| Seeing admin pages without the permission         | Guards and hidden links are for convenience. The API refuses the data                 | `web: session/guards.spec.ts`, `access-control` | The code of the pages can be downloaded by anyone. It contains no data                                                                                                             |
 
 ## Defense against password guessing
 
 - Routes that take a password or cause a mail: 10 requests per minute, per IP and route (`CREDENTIALS_LIMIT` in `auth.decorators.ts`). Other routes: 100 (`app.module.ts`). Health has no limit.
 - Accounts are never locked, because anyone could then lock out anyone else.
 - Counters are in the memory of each process. With several instances, the real limit is a multiple.
-- **Behind a reverse proxy, all users share one IP and therefore one limit.** This is not solved yet, see [open questions](OPEN_QUESTIONS.md).
+- Behind proxies, the API needs `TRUST_PROXY_HOPS` to find the address of the client (`protection`). **With the default of 0, all users behind a proxy share one limit. With a number that is too high, clients can invent an address.** See [deployment](deployment.md#3-check-the-client-addresses).
 
 ## Sessions
 
@@ -155,7 +155,15 @@ Every answer of the API has these, also errors. Only the API docs differ, see be
 
 The API docs at `/api/docs` have a wider `Content-Security-Policy`, because they are a page: scripts, styles, images and requests from the API itself, plus inline styles and `data:` images. Inline scripts stay blocked (`api-docs`).
 
-The pages of the web app need their own headers. The server for them is part of phase 7.
+The production image of the web app sends its own headers with every file (`apps/web/nginx.conf.template`):
+
+| Header                                                                                                                       | Value                                                                                                                 | Why                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`                                                                                                    | Scripts, requests, forms and fonts only from the same origin, styles also inline, images also from `data:`, no frames | A script that gets into the page cannot load more code or send data to another origin with a request. Angular puts the styles of components into inline style elements |
+| `Strict-Transport-Security`                                                                                                  | One year, with subdomains                                                                                             | As for the API                                                                                                                                                         |
+| `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `DENY`, `nosniff`, `no-referrer`, `same-origin`, `same-origin`                                                        |                                                                                                                                                                        |
+
+CI checks that the policy is sent, and runs the browser tests against this image, so the app works with it. The development server sends none of these headers.
 
 ## Vulnerable dependencies
 
@@ -195,7 +203,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 3.2.1 Content in the wrong context        | Met         | CSP and `nosniff` (`protection`)                                                                                                                                   |
 | 3.2.2 Safe rendering of text              | Met         | Angular interpolation, no `innerHTML`. No test of its own                                                                                                          |
 | 3.3.1 Secure cookies with name prefix     | Partial     | `Secure` is set (`session`), but the names have no `__Secure-` prefix                                                                                              |
-| 3.4.1 HSTS                                | Met         | API only (`protection`). The web app is part of phase 7                                                                                                            |
+| 3.4.1 HSTS                                | Met         | API (`protection`) and production image of the web app                                                                                                             |
 | 3.4.2 CORS                                | Met         | One fixed origin (`protection`)                                                                                                                                    |
 | 3.5.1 CSRF                                | Met         | Custom header (`protection`, `access-control`)                                                                                                                     |
 | 3.5.2 No way around the preflight         | Met         | The same header is required on every state-changing request                                                                                                        |
@@ -210,7 +218,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 6.2.5 No composition rules                | Met         |                                                                                                                                                                    |
 | 6.2.6, 6.2.7 Password fields, pasting     | Met         | `type=password` with an option to show it. Pasting and password managers are not blocked                                                                           |
 | 6.2.8 Password used as entered            | Met         | No trimming or shortening                                                                                                                                          |
-| 6.3.1 Brute-force defense works           | Partial     | Per IP and process. Not usable behind a proxy yet                                                                                                                  |
+| 6.3.1 Brute-force defense works           | Partial     | Per IP and process. Behind a proxy only with the right `TRUST_PROXY_HOPS`                                                                                          |
 | 6.3.2 No default accounts                 | Met         | The seed creates an admin without a password, only if configured (`seed`)                                                                                          |
 | 6.4.1 Activation codes                    | Met         | Random, expire, work once (`email-verification`)                                                                                                                   |
 | 6.4.2 No secret questions                 | Met         |                                                                                                                                                                    |
@@ -232,7 +240,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 11.3.1, 11.3.2 Ciphers                    | n/a         | The API encrypts nothing itself                                                                                                                                    |
 | 11.4.1 Hash functions                     | Met         | SHA-256, HMAC-SHA-256, argon2id                                                                                                                                    |
 | 12.1.1, 12.2.1, 12.2.2 TLS                | Not covered | Up to the deployment                                                                                                                                               |
-| 13.4.1 No source control metadata         | Met         | `.git` is excluded from the images. They are for development                                                                                                       |
+| 13.4.1 No source control metadata         | Met         | `.git` is excluded from the images                                                                                                                                 |
 | 14.2.1 No sensitive data in URLs          | Met         | Exception: `code` and `state` of OAuth                                                                                                                             |
 | 14.3.1 Client storage cleared             | Partial     | Cookies are cleared, nothing is cached or stored, and all tabs forget the user (`browser: session`). If the server cannot be reached, the logout fails and says so |
 | 15.1.1 Time frames for updates            | Met         | See "Vulnerable dependencies"                                                                                                                                      |

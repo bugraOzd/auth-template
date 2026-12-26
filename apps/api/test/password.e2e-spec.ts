@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BackgroundTasks } from '../src/common/background-tasks.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createApp, WEB_ORIGIN } from './support/app.js';
 import { ApiClient, newEmail, PASSWORD, setCookies, tokensOf } from './support/client.js';
@@ -31,6 +32,8 @@ describe('passwords', () => {
     api.post('reset-password', { token, password });
   const lastMail = async (email: string) => (await mailsTo(app, email)).at(-1);
   const requestReset = async (email: string) => {
+    // A registration mail that is still being sent could otherwise arrive after the reset mail.
+    await app.get(BackgroundTasks).drain();
     await forgot(email).expect(202);
     return tokenIn(await lastMail(email), 'reset-password');
   };

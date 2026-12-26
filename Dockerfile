@@ -1,4 +1,5 @@
-# Development images for docker compose. Production images are planned for phase 7 (SPEC.md).
+# `api` and `web` are for development (compose.yaml). `migrate`, `api-production` and
+# `web-production` are for deployments (compose.production.yaml).
 FROM node:26-alpine AS base
 WORKDIR /repo
 RUN chown node:node /repo
@@ -14,11 +15,42 @@ FROM base AS api
 RUN pnpm install --frozen-lockfile --filter @auth-template/api
 COPY --chown=node:node apps/api apps/api
 WORKDIR /repo/apps/api
-RUN pnpm run db:generate
-CMD ["pnpm", "run", "dev"]
+# The second command downloads the engine for migrations, so that a start needs no network.
+RUN pnpm run db:generate && pnpm exec prisma version
+# Applying migrations and seeding change nothing when there is nothing new. The seed needs the build.
+CMD ["sh", "-c", "pnpm run db:deploy && pnpm run build && pnpm run db:seed && exec pnpm run dev"]
 
 FROM base AS web
 RUN pnpm install --frozen-lockfile --filter @auth-template/web
 COPY --chown=node:node apps/web apps/web
 WORKDIR /repo/apps/web
 CMD ["pnpm", "run", "dev", "--host", "0.0.0.0"]
+
+# Runs once per deployment. Has the Prisma CLI, which the API image does not need.
+FROM api AS migrate
+RUN pnpm run build
+CMD ["sh", "-c", "pnpm run db:deploy && pnpm run db:seed"]
+
+FROM base AS api-dependencies
+RUN pnpm install --frozen-lockfile --prod --filter @auth-template/api
+
+FROM node:26-alpine AS api-production
+ENV NODE_ENV=production
+WORKDIR /repo/apps/api
+# Owned by root, so the process cannot change its own code.
+COPY --from=api-dependencies --chown=root:root /repo /repo
+COPY --from=migrate --chown=root:root /repo/apps/api/dist dist
+USER node
+EXPOSE 3000
+CMD ["node", "dist/main.js"]
+
+FROM web AS web-build
+RUN pnpm run build
+
+FROM nginxinc/nginx-unprivileged:1.30-alpine AS web-production
+# Provides NGINX_LOCAL_RESOLVERS to the template.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+ENV API_HOST=api:3000
+COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=web-build /repo/apps/web/dist/web/browser /usr/share/nginx/html
+EXPOSE 8080
