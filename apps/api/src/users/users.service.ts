@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { OAuthAccount, User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { isUniqueViolation } from '../prisma/unique-violation.js';
 
 export interface NewUser {
   email: string;
@@ -28,14 +27,12 @@ export class UsersService {
     });
   }
 
-  /** Returns false and changes nothing when the email is taken. */
+  /**
+   * Returns false and changes nothing when the email is taken. Skips instead of catching the
+   * error, because PostgreSQL would write the email of a refused row to its own log.
+   */
   async createIfEmailIsFree(user: NewUser): Promise<boolean> {
-    try {
-      await this.prisma.user.create({ data: user });
-      return true;
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      return false;
-    }
+    const { count } = await this.prisma.user.createMany({ data: [user], skipDuplicates: true });
+    return count === 1;
   }
 }

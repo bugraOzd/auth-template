@@ -141,6 +141,8 @@ Ways to log in: password and social login. All of them refuse an inactive user a
 
 **Console:** start-up messages, failed background tasks (error code only) and unexpected errors with their stack, masked. Plain text, not JSON.
 
+**The log of PostgreSQL** is not masked. When a unique value is taken, PostgreSQL by default logs the value. Registering a taken email avoids this error. A first social login can still cause it, when another request creates an account with the same email at the same moment. Then the email is in that log.
+
 ## Response headers
 
 Every answer of the API has these, also errors. Only the API docs differ, see below:
