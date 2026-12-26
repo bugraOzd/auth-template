@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 6 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. There are no production images yet, and the setup still takes two extra commands (phase 7). See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 7 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -35,24 +35,44 @@ Planned:
 
 ## Quick start
 
-Needs Docker with Compose. The values in `.env.example` work for local development as they are.
+Needs Git and Docker with Compose. The values in `.env.example` work for local development as they are.
 
 ```bash
 git clone <your-copy> my-app && cd my-app
-cp .env.example .env      # set values, see table below
-docker compose up
+cp .env.example .env
+docker compose up --wait
 ```
 
-In a second terminal, create the database tables, then the roles and the first admin. Run both again whenever a migration or a permission is added:
+The last command builds the images, creates the database tables and the roles, and returns when everything runs. Then:
 
-```bash
-docker compose exec api pnpm run db:deploy
-docker compose exec api pnpm run db:seed
-```
+1. Open http://localhost:4200 and create an account.
+2. Open http://localhost:8025, where all mails arrive, and follow the link in the mail.
+3. Log in.
 
-Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025, where all mails arrive. To log in as the first admin, set `SEED_ADMIN_EMAIL` before the seed and use "Forgot your password?" with that address. The API answers at http://localhost:3000/api/health, and http://localhost:3000/api/docs describes every route, see [API](#api).
+| Address | What it is |
+|---|---|
+| http://localhost:4200 | Web app |
+| http://localhost:8025 | Mailpit, catches all mails |
+| http://localhost:3000/api/docs | Every route of the API, see [API](#api) |
 
-For live reload, install Node.js and pnpm, then run `pnpm dev`. After `pnpm install` and `pnpm db:generate` (creates the Prisma client), `pnpm lint`, `pnpm typecheck` and `pnpm build` also work outside Docker. If the pnpm on your machine fails to switch to the pinned version, use `npx pnpm@12.30.1` instead of `pnpm`.
+**Become admin:** set `SEED_ADMIN_EMAIL` in `.env`, and run `docker compose up --wait` again. An account that already exists and is verified becomes an admin. For a new address, use "Forgot your password?" to set a password.
+
+**"Port is already allocated" or "address already in use":** another program uses the port. If it is 5432, you probably run PostgreSQL already. Set `POSTGRES_PORT=5434` in `.env`, and the same port in `DATABASE_URL`. A database tool also has to connect to that port, otherwise it shows the other PostgreSQL.
+
+**Something does not start:** `docker compose logs api`. `docker compose down` stops everything and keeps the data.
+
+### Development
+
+`pnpm dev` starts the same services with live reload. It needs Node.js and pnpm. After `pnpm install` and `pnpm db:generate` (creates the Prisma client), `pnpm lint`, `pnpm typecheck` and `pnpm build` also work outside Docker. If the pnpm on your machine fails to switch to the pinned version, use `npx pnpm@12.30.1` instead of `pnpm`.
+
+Every start of the API container applies new migrations and runs the seed. Both change nothing when there is nothing new.
+
+### Guides
+
+- [Add a permission](docs/add-permission.md)
+- [Add a login provider](docs/add-oauth-provider.md)
+- [Switch the mail provider](docs/switch-mail-provider.md)
+- [Deployment](docs/deployment.md)
 
 ## Configuration
 
@@ -65,6 +85,7 @@ All variables are validated at startup. Those for features that are not built ye
 | `WEB_ORIGIN` | Origin of the web app, the only one CORS allows. Required in production, where it must use https. Defaults to `http://localhost:4200` elsewhere |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Local Postgres container |
 | `POSTGRES_PORT` | Optional. Port of that container on your machine, default `5432`. Set another one if you already run PostgreSQL |
+| `TRUST_PROXY_HOPS` | Optional. How many proxies in front of the API add to `X-Forwarded-For`, default `0`. See [deployment](docs/deployment.md#3-check-the-client-addresses) before you set it |
 | `DATABASE_URL` | PostgreSQL connection string. Docker Compose builds its own from `POSTGRES_*` |
 | `JWT_ACCESS_SECRET` | Signs access tokens (random value, at least 32 characters) |
 | `COOKIE_SECURE` | Defaults to `true`. The API refuses `false` in production |
@@ -125,7 +146,7 @@ A route is closed to everyone without a session unless it has `@Public()`. To as
 
 On a class, a decorator covers every route, and one on a method adds to it. A route without either is open to every logged-in user. `test/route-inventory.e2e-spec.ts` lists who can reach each route and fails when a new one is missing there.
 
-To add a permission, add it to `apps/api/src/roles/permissions.ts` and run the seed, which also gives it to the admin role.
+To add a permission, see the [guide](docs/add-permission.md).
 
 - **`admin`** always has every permission. The last admin who can log in cannot be demoted or deactivated.
 - **`user`** belongs to every active user and is not listed among a user's roles. It has no permissions until you add some.
@@ -133,7 +154,7 @@ To add a permission, add it to `apps/api/src/roles/permissions.ts` and run the s
 - Roles can only be given to accounts with a verified email.
 - Permissions are read from the database, so a change applies to the next request.
 
-**First admin:** set `SEED_ADMIN_EMAIL` and run the seed, best before anyone can register. It creates the account without a password. Use "Forgot your password?" on the login page with that address to set one. If the address already has a verified account, that account becomes an admin. An unverified one is refused, because someone else may have registered it. Once an admin can log in, the setting has no effect.
+**First admin:** set `SEED_ADMIN_EMAIL` and run the seed, best before anyone can register. With Docker Compose, the seed runs at every start of the API. It creates the account without a password. Use "Forgot your password?" on the login page with that address to set one. If the address already has a verified account, that account becomes an admin. An unverified one is refused, because someone else may have registered it. Once an admin can log in, the setting has no effect.
 
 ### Social login
 
@@ -154,7 +175,7 @@ A user without a password can set one through the password reset. After unlinkin
 
 The error codes for the login page are `oauth_cancelled`, `oauth_email_not_verified` and `oauth_failed`. The exact reason of a failure is in the audit log. The login page shows a text for each.
 
-The e2e tests run the real Passport strategies against a local stand-in for both providers. To add a provider, implement `OAuthProviderConfig` in `apps/api/src/auth/oauth`, add it to `oauth-providers.ts`, and add its keys to the configuration.
+The e2e tests run the real Passport strategies against a local stand-in for both providers. To add a provider, see the [guide](docs/add-oauth-provider.md).
 
 ### Mails
 
@@ -162,7 +183,7 @@ Verification links work for 24 hours, reset links for 30 minutes. Each works onc
 
 Links point to `/verify-email` and `/reset-password` on `WEB_ORIGIN`, with the token after `#token=`. Browsers do not send that part to servers, so it does not end up in access logs. The pages remove it from the address bar. The verification page waits for a click, because some mail scanners open every link.
 
-To deliver mail another way than SMTP, implement `MailProvider` in `apps/api/src/mail` and bind it in `MailModule`.
+To deliver mail another way than SMTP, see the [guide](docs/switch-mail-provider.md).
 
 ## Web app
 
@@ -183,7 +204,7 @@ The browser holds the tokens in httpOnly cookies, so the web app cannot read the
 
 ## Database changes
 
-Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pnpm db:migrate --name <change>`. It uses `DATABASE_URL` from the environment or from `.env`. `pnpm db:deploy` applies existing migrations without creating new ones.
+Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pnpm db:migrate --name <change>`. It uses `DATABASE_URL` from the environment or from `.env`. `pnpm db:deploy` applies existing migrations without creating new ones. In Docker Compose, a start of the API applies them.
 
 ## Design decisions
 
@@ -205,7 +226,7 @@ No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider K
 apps/api       NestJS API
 apps/web       Angular app
 packages/cli   create-auth-template (planned)
-docs/          security notes and open questions; guides (planned)
+docs/          guides, security notes and open questions
 ```
 
 ## Tests
@@ -220,7 +241,7 @@ pnpm test:browser   # web app in Chromium, against the real API
 pnpm audit       # known vulnerabilities in dependencies, also in CI
 ```
 
-The browser tests use the ports 4300 and 3100, so `pnpm dev` can keep running.
+The browser tests use the ports 4300 and 3100, so `pnpm dev` can keep running. With `WEB_IMAGE`, they test the production image of the web app instead of the dev server, as CI does (see `apps/web/playwright.config.ts`).
 
 Each e2e and browser run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
 
@@ -248,6 +269,7 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 | zod | 4.6.7 |
 | Vitest | 5.1.2 |
 | Playwright | 1.66.1 |
+| nginx (production image of the web app) | 1.30 |
 | PostgreSQL | 18 |
 | Mailpit | 1.35 |
 
