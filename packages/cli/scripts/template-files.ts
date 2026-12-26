@@ -15,6 +15,7 @@ const EXCLUDED = [
   'SPEC.md',
   'CONTRIBUTING.md',
   'docs/OPEN_QUESTIONS.md',
+  'docs/ai-setup.md',
   'docs/comparison.md',
   'docs/images/',
   '.github/ISSUE_TEMPLATE/',

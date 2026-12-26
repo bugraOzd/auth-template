@@ -24,6 +24,10 @@ export function generate(template: Files, options: Options): Files {
   }
   project.replace('docs/SECURITY.md', reportingOf(project), 'There is no reporting process yet.');
 
+  // AGENTS.md is for all AI assistants. Claude Code also reads CLAUDE.md, which imports it.
+  project.cut('AGENTS.md', '## Which file to read\n', '## What this is\n');
+  project.write('CLAUDE.md', '@AGENTS.md\n');
+
   const title = titleOf(options.name);
   project.removeLines('.prettierignore', 'CLAUDE.md', 1);
   project.removeLines('.prettierignore', 'SPEC.md', 1);

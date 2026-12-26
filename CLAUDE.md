@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Working rules for Claude Code on **AuthTemplate**. Read this file and `SPEC.md` at the start of every session. Work one phase at a time, in order.
+Working rules for Claude Code on **AuthTemplate**. Read this file and `SPEC.md` at the start of every session. Work one phase at a time, in order. `AGENTS.md` is for other AI assistants and for created projects, so keep it true when commands, paths or security rules change.
 
 ## Project in one paragraph
 

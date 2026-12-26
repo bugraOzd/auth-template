@@ -60,6 +60,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | How the CLI removes features | Edits in the CLI, each of which fails if the template does not look as expected. No markers in the code of the template | Whoever clones the template sees normal code. A change that breaks the CLI fails its tests |
 | License | MIT, copyright "AuthTemplate contributors". A project made by the CLI has the text as `LICENSE-TEMPLATE`, and its packages name no license | MIT asks to keep the text. The license of the code added later is the choice of its owner |
 | Secrets in the CLI | It creates the JWT secret and the database password at random. It does not ask for client secrets or the SMTP password, and has no flags for them | Flags end up in the shell history and in process lists. The owner puts these into `.env` |
+| Instructions for AI assistants | `AGENTS.md`, in the template and in created projects. A created project also gets a `CLAUDE.md` that only imports it. `docs/ai-setup.md` covers creating a project. No `llms.txt` | Many assistants read `AGENTS.md`. Older versions of Claude Code read only `CLAUDE.md`. `llms.txt` is meant for websites, and there is none |
+| Adding the template to an existing application | Not supported | The CLI only writes to an empty directory. A merge would need decisions about users, sessions and tables that no tool can make |
 | What stays without a login provider | The code that all providers share, with its tests. The routes answer 404 | A provider can be added later. Costs some code that is not used |
 | What stays without the admin pages | The API routes for users, roles and the audit log | Permissions need a way to be managed |
 
@@ -140,6 +142,10 @@ A second web app in `apps/web-react` with the pages and behavior of the Angular 
 - Guide: add the API and the React auth pages to an existing React app. It covers the shared origin, the CSP and the routes that mails link to.
 
 DoD: the same Playwright tests pass against both web apps, including keyboard navigation and the CSP of the production image; unit tests cover the refresh and the guards; a test shows that the styles of the auth pages change nothing outside them; projects made by the CLI pass their own tests for each combination of web app, providers and admin pages.
+
+### Phase 12: Instructions for AI assistants
+`AGENTS.md` with the layout, commands, guides and security rules, also in created projects. `docs/ai-setup.md` for creating a project, which says what is not supported. `docs/add-feature.md` for a table with protected routes, tests and a page.
+DoD: the steps of both guides were followed in a new project, and its own checks pass with the added feature; tests of the CLI check that the instructions name only commands, files and versions that exist in each feature combination.
 
 ## 6. Later ideas (not committed)
 
