@@ -49,7 +49,7 @@ The last command builds the images, creates the database tables and the roles, a
 2. Open http://localhost:8025, where all mails arrive, and follow the link in the mail.
 3. Log in.
 
-Measured once, on 26 December 2026 on a Mac with Apple silicon: 172 seconds from `git clone` to a logged-in user, 168 of them for the last command. The build cache was empty, but the images of PostgreSQL and Mailpit were already there. A script did the three steps in the browser. Your time depends mostly on your connection.
+Measured once, on 26 December 2026 on a Mac with Apple silicon: 172 seconds from `git clone` to a logged-in user, 168 of them for the last command. The build cache was empty, but the images of PostgreSQL and Mailpit were already there. A script did the three steps in the browser. Your time will differ with your connection and machine.
 
 | Address | What it is |
 |---|---|
