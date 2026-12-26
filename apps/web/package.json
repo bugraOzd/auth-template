@@ -9,6 +9,7 @@
     "dev": "ng serve",
     "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "test": "ng test --watch=false",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
