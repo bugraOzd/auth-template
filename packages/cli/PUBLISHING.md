@@ -11,9 +11,10 @@ Creating a project works either way, because the package contains the template. 
 
 1. Look for secrets in all branches and pull requests, for example with [Gitleaks](https://github.com/gitleaks/gitleaks). The names and email addresses in commits, the texts of pull requests and the logs of GitHub Actions become public, too.
 2. Delete branches that are merged or no longer needed.
-3. Change the visibility in the settings of the repository, under "General", "Danger Zone".
-4. Right after that, turn on "Private vulnerability reporting" under "Advanced Security". `docs/SECURITY.md` and the issue forms link to it, and GitHub offers it only for public repositories.
-5. Open the README, the comparison and "New issue" in a private window, and check the pictures and links.
+3. In the settings under "Actions", "General", check that "Workflow permissions" is read-only and that workflows of pull requests from forks need approval. GitHub shows the approval setting for public repositories only, so check it again after the change.
+4. Change the visibility in the settings of the repository, under "General", "Danger Zone".
+5. Right after that, turn on "Private vulnerability reporting" under "Advanced Security". `docs/SECURITY.md` and the issue forms link to it, and GitHub offers it only for public repositories.
+6. Open the README, the comparison and "New issue" in a private window, and check the pictures and links.
 
 ## 2. Prepare the npm account
 
