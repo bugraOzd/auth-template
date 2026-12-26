@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Remove the repeated work of building authentication and authorization. A developer sets their database, SMTP and OAuth keys and gets a working, secure-by-default NestJS API and Angular app. The project is also a portfolio piece, so decisions are documented and security claims are backed by tests.
+Remove the repeated work of building authentication and authorization. A developer sets their database, SMTP and OAuth keys and gets a working, secure-by-default NestJS API and Angular app. The project is a side project and a portfolio piece, so decisions are documented and security claims are backed by tests.
 
 Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 
