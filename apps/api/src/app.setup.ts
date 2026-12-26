@@ -1,15 +1,40 @@
 import type { INestApplication } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { CSRF_HEADER } from './auth/csrf.guard.js';
 import { API_PREFIX } from './common/api-prefix.js';
 import { APP_CONFIG, type AppConfig } from './config/config.js';
 
+/**
+ * The API only answers with JSON and redirects, so a browser that opens an answer directly may
+ * not load, run or frame anything. The pages of the web app need their own, wider policy.
+ */
+const securityHeaders = helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+  xFrameOptions: { action: 'deny' },
+});
+
+/** Answers contain personal data and cookies. No browser or proxy may keep a copy. */
+function noStore(_request: Request, response: Response, next: NextFunction): void {
+  response.set('Cache-Control', 'no-store');
+  next();
+}
+
 /** HTTP setup shared by main.ts and the e2e tests, so that the tests cover the real setup. */
 export function setupApp(app: INestApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.setGlobalPrefix(API_PREFIX);
-  app.use(helmet());
+  app.use(securityHeaders);
+  app.use(noStore);
   app.enableCors({
     origin: config.WEB_ORIGIN,
     credentials: true,

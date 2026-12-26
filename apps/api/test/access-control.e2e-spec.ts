@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { Controller, Get, type INestApplication } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuditService } from '../src/audit/audit.service.js';
 import { Public } from '../src/auth/auth.decorators.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { lockAccess } from '../src/roles/access.service.js';
@@ -138,6 +139,63 @@ describe('access control', () => {
     });
     expect(await response.pending).toBe(403);
     expect(await prisma.role.count({ where: { name } })).toBe(0);
+  });
+
+  it('answers 401 to a copied token of an admin whose session has ended', async () => {
+    const loggedOut = await api.signUpWithRoles('admin');
+    await api.send('get', 'users', loggedOut).expect(200);
+    await api.logout(loggedOut.access).expect(204);
+    await api.send('get', 'users', loggedOut).expect(401);
+
+    const expired = await api.signUpWithRoles('admin');
+    await prisma.refreshToken.updateMany({
+      where: { userId: expired.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await api.send('get', 'users', expired).expect(401);
+  });
+
+  describe('audit rows for refused requests', () => {
+    const refusals = (userId: string) =>
+      prisma.auditLog.findMany({ where: { userId, event: 'access_denied' } });
+
+    it('records a refusal by the guard', async () => {
+      const user = await api.signUpWithPermissions('users:read');
+      await api.send('patch', `users/${randomUUID()}?x=private`, user, {}).expect(403);
+      expect(await refusals(user.id)).toMatchObject([
+        {
+          metadata: { method: 'PATCH', route: '/api/users/:id' },
+          ip: expect.any(String) as string,
+        },
+      ]);
+    });
+
+    it('records a refusal by a service, although its transaction is rolled back', async () => {
+      const manager = await api.signUpWithPermissions('roles:manage');
+      const body = { name: `role-${randomUUID().slice(0, 8)}`, permissions: ['audit:read'] };
+      await api.send('post', 'roles', manager, body).expect(403);
+      expect(await refusals(manager.id)).toHaveLength(1);
+    });
+
+    it('records nothing for 401 or a missing X-Requested-With header', async () => {
+      const count = () => prisma.auditLog.count({ where: { event: 'access_denied' } });
+      const before = await count();
+      const admin = await api.signUpWithRoles('admin');
+      await api.send('get', 'users').expect(401);
+      await api.send('post', 'roles', admin, {}).unset('X-Requested-With').expect(403);
+      expect(await count()).toBe(before);
+    });
+
+    it('still answers 403 when the row cannot be written', async () => {
+      const user = await api.signUp();
+      const record = vi.spyOn(app.get(AuditService), 'record').mockRejectedValue(new Error('down'));
+      try {
+        await api.send('get', 'users', user).expect(403);
+        expect(record).toHaveBeenCalledOnce();
+      } finally {
+        record.mockRestore();
+      }
+    });
   });
 
   it('answers 401 to a deactivated admin', async () => {

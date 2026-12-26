@@ -12,3 +12,11 @@ allowBuilds:
   lmdb: false
   msgpackr-extract: false
   prisma: false
+
+# Fixed versions for advisories in packages of the Prisma CLI, which pins older ones. Remove an
+# entry when Prisma has caught up: `pnpm why <package>` shows what it asks for.
+overrides:
+  # GHSA-7589-6fvf-x4pw
+  effect@<3.22.1: ^3.22.1
+  # GHSA-f763-mv98-7rv9 (not used here, the database is PostgreSQL)
+  mysql2@<3.25.0: ^3.25.0

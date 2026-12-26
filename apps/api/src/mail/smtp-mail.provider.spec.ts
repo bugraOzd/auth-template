@@ -8,7 +8,7 @@ const options = (env: Record<string, string>) =>
       NODE_ENV: 'production',
       WEB_ORIGIN: 'https://app.test',
       DATABASE_URL: 'postgresql://app:value@db.internal:5432/app',
-      JWT_ACCESS_SECRET: 'k'.repeat(48),
+      JWT_ACCESS_SECRET: '0123456789abcdef'.repeat(3),
       SMTP_HOST: 'smtp.internal',
       SMTP_PORT: '587',
       MAIL_FROM: 'no-reply@app.test',

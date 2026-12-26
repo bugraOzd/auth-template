@@ -81,12 +81,13 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(
     @Req() request: Request,
+    @Client() client: ClientInfo,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     // Clear first, so the cookies are gone even if revoking the family fails.
     this.cookies.clear(response);
     const token = readCookie(request, ACCESS_COOKIE);
-    if (token) await this.auth.logout(token);
+    if (token) await this.auth.logout(token, client);
   }
 
   @Get('me')

@@ -13,7 +13,7 @@ const production = {
   NODE_ENV: 'production',
   WEB_ORIGIN: 'https://app.test',
   DATABASE_URL: 'postgresql://app:s3cr3t-db-value@db.internal:5432/app',
-  JWT_ACCESS_SECRET: 'k'.repeat(48),
+  JWT_ACCESS_SECRET: '0123456789abcdef'.repeat(3),
   SMTP_HOST: 'smtp.internal',
   SMTP_PORT: '587',
   MAIL_FROM: 'no-reply@app.test',
@@ -88,6 +88,20 @@ describe('parseConfig', () => {
     'refuses %s as WEB_ORIGIN',
     (origin) => {
       expect(() => parseConfig({ ...production, WEB_ORIGIN: origin })).toThrow(/WEB_ORIGIN/);
+    },
+  );
+
+  it('refuses a web origin without https in production', () => {
+    const env = { ...production, WEB_ORIGIN: 'http://app.test' };
+    expect(() => parseConfig(env)).toThrow('WEB_ORIGIN: must use https in production');
+    expect(parseConfig({ ...env, NODE_ENV: 'development' }).WEB_ORIGIN).toBe('http://app.test');
+  });
+
+  it.each(['a'.repeat(48), 'abc123'.repeat(8)])(
+    'refuses %s as the JWT secret in production',
+    (secret) => {
+      const env = { ...production, JWT_ACCESS_SECRET: secret };
+      expect(() => parseConfig(env)).toThrow('JWT_ACCESS_SECRET: repeats too few characters');
     },
   );
 

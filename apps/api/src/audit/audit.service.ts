@@ -7,6 +7,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export type AuditEvent =
   | 'login_success'
   | 'login_failure'
+  | 'logout'
+  | 'access_denied'
   | 'refresh_token_reuse'
   | 'email_verified'
   | 'password_reset'

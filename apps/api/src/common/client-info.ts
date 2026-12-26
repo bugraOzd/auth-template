@@ -9,10 +9,11 @@ export interface ClientInfo {
 }
 
 /** Where a request came from, for audit rows and refresh tokens. */
-export const Client = createParamDecorator((_: unknown, context: ExecutionContext): ClientInfo => {
-  const request = context.switchToHttp().getRequest<Request>();
-  return {
-    ip: request.ip ?? null,
-    userAgent: request.get('user-agent')?.slice(0, MAX_USER_AGENT_LENGTH) ?? null,
-  };
+export const clientOf = (request: Request): ClientInfo => ({
+  ip: request.ip ?? null,
+  userAgent: request.get('user-agent')?.slice(0, MAX_USER_AGENT_LENGTH) ?? null,
 });
+
+export const Client = createParamDecorator((_: unknown, context: ExecutionContext): ClientInfo =>
+  clientOf(context.switchToHttp().getRequest<Request>()),
+);

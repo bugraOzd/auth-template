@@ -143,6 +143,8 @@ describe('sessions', () => {
       expect(second.refresh).not.toBe(first.refresh);
       expect(familyOf(second.access)).toBe(familyOf(first.access));
       await api.me(second.access).expect(200);
+      // The session goes on, so its older access token works until it expires.
+      await api.me(first.access).expect(200);
 
       const [old, current] = await familyRows(familyOf(first.access));
       expect(old).toMatchObject({ replacedById: current?.id, revokedAt: expect.any(Date) as Date });
@@ -159,6 +161,7 @@ describe('sessions', () => {
       expectClearedCookies(setCookies(reuse));
       expect(await activeCount(familyId)).toBe(0);
       await api.refresh(second.refresh).expect(401);
+      await api.me(second.access).expect(401);
 
       const rows = await prisma.auditLog.findMany({
         where: { event: 'refresh_token_reuse', metadata: { path: ['familyId'], equals: familyId } },
@@ -219,6 +222,21 @@ describe('sessions', () => {
       expectClearedCookies(setCookies(response));
       expect(await activeCount(familyOf(access))).toBe(0);
       await api.refresh(refresh).expect(401);
+    });
+
+    it('ends the access token too, but not those of other sessions', async () => {
+      const first = await api.signUp();
+      const other = tokensOf(await api.login(first.email).expect(200));
+      await api.logout(first.access).expect(204);
+      await api.me(first.access).expect(401);
+      await api.me(other.access).expect(200);
+    });
+
+    it('is in the audit log once, also when it is repeated', async () => {
+      const { access, email } = await api.signUp();
+      await api.logout(access).expect(204);
+      await api.logout(access).expect(204);
+      expect(await prisma.auditLog.count({ where: { event: 'logout', user: { email } } })).toBe(1);
     });
 
     it('revokes the family with an expired access token', async () => {

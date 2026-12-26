@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 4 are built: the API has registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, and role-based access control. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There are no admin pages either. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 5 are built: the API has registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There are no admin pages either. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -19,7 +19,8 @@ Built, with e2e tests:
 - Authentication required on every route that does not opt out
 - Role-based access control: roles with permissions, admin endpoints for users, roles and the audit log
 - Rate limiting, secure headers, CORS for one origin, CSRF header check, input validation
-- Audit rows for logins, refresh-token reuse, email verification, password changes, linked or unlinked providers, role changes, and activated or deactivated users
+- Log output with secrets and emails masked by pattern
+- Audit rows for logins, logouts, refused requests, refresh-token reuse, email verification, password changes, linked or unlinked providers, role changes, and activated or deactivated users
 
 Planned:
 
@@ -55,7 +56,7 @@ All variables are validated at startup. Those for features that are not built ye
 |---|---|
 | `NODE_ENV` | `development`, `test` or `production`. Defaults to `production`, so the strict checks apply if it is forgotten |
 | `PORT` | API port, default `3000` |
-| `WEB_ORIGIN` | Origin of the web app, the only one CORS allows. Required in production, defaults to `http://localhost:4200` elsewhere |
+| `WEB_ORIGIN` | Origin of the web app, the only one CORS allows. Required in production, where it must use https. Defaults to `http://localhost:4200` elsewhere |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Local Postgres container |
 | `DATABASE_URL` | PostgreSQL connection string. Docker Compose builds its own from `POSTGRES_*` |
 | `JWT_ACCESS_SECRET` | Signs access tokens (random value, at least 32 characters) |
@@ -66,7 +67,7 @@ All variables are validated at startup. Those for features that are not built ye
 | `REQUIRE_EMAIL_VERIFICATION` | Defaults to `true`: login needs a verified email. With `false`, registering and then logging in shows whether an address was free |
 | `SEED_ADMIN_EMAIL` | First admin account, see [Roles and permissions](#roles-and-permissions) |
 
-The API refuses to start in production if a required secret is missing or still a placeholder.
+The API refuses to start in production if a required secret is missing or still a placeholder, or if `JWT_ACCESS_SECRET` has fewer than 8 different characters.
 
 ## API
 
@@ -156,13 +157,13 @@ Edit `apps/api/prisma/schema.prisma`, then create and apply a migration with `pn
 
 ## Design decisions
 
-- **Sessions:** 15-minute access token and a rotating refresh token in httpOnly cookies. JavaScript never sees a token. Reusing an old refresh token revokes the whole token family. After logout, a copied access token stays valid until it expires.
+- **Sessions:** 15-minute access token and a rotating refresh token in httpOnly cookies. JavaScript never sees a token. Reusing an old refresh token revokes the whole token family. Every request checks that the session still exists, so logout also ends a copied access token. This costs one query per request.
 - **Passwords:** argon2id (64 MiB, 3 passes, 4 lanes), 10 to 128 characters, a small common-password list, no composition rules.
 - **No account enumeration:** every auth route responds the same for known and unknown emails. Login and register do the same hashing work, and mails are looked up and sent after the response. This needs `REQUIRE_EMAIL_VERIFICATION` to stay on. The response times themselves are not measured.
 - **Social login:** `state` and PKCE bind the callback to the browser that started it. Accounts are found by the provider's permanent ID, never by email once linked. Provider tokens are used once to read the profile and not stored.
 - **Authorization:** deny by default; public routes opt out explicitly. Permissions are not in the access token, so removing a role does not have to wait for the token to expire.
 
-Undecided points and their current defaults are in `docs/OPEN_QUESTIONS.md`. Details and the threat model will live in `docs/SECURITY.md`.
+The threat model, the audit events and a checklist against OWASP ASVS 5.0, with its gaps, are in [`docs/SECURITY.md`](docs/SECURITY.md). Undecided points and their current defaults are in [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
 
 ## What this is not
 
@@ -174,7 +175,7 @@ No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider K
 apps/api       NestJS API
 apps/web       Angular app
 packages/cli   create-auth-template (planned)
-docs/          open questions; guides and security notes (planned)
+docs/          security notes and open questions; guides (planned)
 ```
 
 ## Tests
@@ -183,6 +184,7 @@ docs/          open questions; guides and security notes (planned)
 pnpm test        # unit
 docker compose --profile test up --detach --wait postgres-test mailpit-test
 pnpm test:e2e    # API over HTTP against a real Postgres and Mailpit
+pnpm audit       # known vulnerabilities in dependencies, also in CI
 ```
 
 Each e2e run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.

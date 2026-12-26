@@ -19,6 +19,9 @@ const PAIRS = [
   ['SMTP_USER', 'SMTP_PASS'],
 ] as const;
 
+/** Refuses filler such as `aaaa…`. 32 random characters practically always have more. */
+const MIN_DISTINCT_SECRET_CHARACTERS = 8;
+
 const DEV_WEB_ORIGIN = 'http://localhost:4200';
 
 const port = z.coerce.number().int().min(1).max(65535);
@@ -75,6 +78,11 @@ const configSchema = z
     }
     if (!config.WEB_ORIGIN) {
       reject('WEB_ORIGIN', 'is required in production');
+    } else if (!config.WEB_ORIGIN.startsWith('https://')) {
+      reject('WEB_ORIGIN', 'must use https in production');
+    }
+    if (new Set(config.JWT_ACCESS_SECRET).size < MIN_DISTINCT_SECRET_CHARACTERS) {
+      reject('JWT_ACCESS_SECRET', 'repeats too few characters, use a random value');
     }
   })
   .transform((config) => ({ ...config, WEB_ORIGIN: config.WEB_ORIGIN ?? DEV_WEB_ORIGIN }));
