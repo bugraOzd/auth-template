@@ -56,6 +56,14 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @auth-template/web exec playwright install --with-deps chromium
       - run: pnpm test:browser
+      - name: Run the browser tests again, against nginx with its Content-Security-Policy
+        run: |
+          docker build --target web-production --tag web-production .
+          pnpm test:browser
+        env:
+          WEB_IMAGE: web-production
+          # The host, seen from a container
+          API_HOST: 172.17.0.1:3100
 
   compose:
     runs-on: ubuntu-latest
@@ -72,10 +80,8 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/health
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error --output /dev/null http://localhost:8025/readyz
-      - name: Apply the migrations and seed, then register, verify the email and log in through the web proxy
+      - name: Register, verify the email and log in through the web proxy, without any other setup
         run: |
-          docker compose exec -T api pnpm run db:deploy
-          docker compose exec -T api pnpm run db:seed
           post() {
             curl --fail --silent --show-error \
               --header 'Content-Type: application/json' --header 'X-Requested-With: ci' \
@@ -92,5 +98,60 @@ jobs:
           token="$(curl --fail --silent --show-error "$mails/message/$id" | jq -r .Text | grep -o 'token=[A-Za-z0-9_-]*' | cut -d= -f2)"
           post verify-email "{\"token\":\"$token\"}"
           post login "{\"email\":\"ci@example.com\",\"password\":\"$password\"}"
+      - if: failure()
+        run: docker compose logs
+
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      COMPOSE_FILE: compose.production.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 172.17.0.1 is the host, seen from a container. No mail is sent here.
+      - name: Create a configuration
+        run: |
+          cat > .env.production <<EOF
+          WEB_ORIGIN=https://app.example.com
+          DATABASE_URL=postgresql://test:test@172.17.0.1:5432/test
+          JWT_ACCESS_SECRET=$(openssl rand -hex 32)
+          SMTP_HOST=smtp.example.com
+          SMTP_PORT=587
+          MAIL_FROM=no-reply@example.com
+          EOF
+      - run: docker compose --profile migrate build
+      - run: docker compose run --rm migrate
+      - run: docker compose up --detach --wait --wait-timeout 120
+      - name: Check the pages, their headers, the API and the rate limit per client
+        run: |
+          web=http://localhost:8080
+          curl --fail --silent --show-error --head "$web/login" | tee headers.txt
+          grep --quiet --ignore-case "^content-security-policy: default-src 'none'; script-src 'self';" headers.txt
+          curl --fail --silent --show-error "$web/api/health"
+          # Any status but 404 would mean that the docs are on.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$web/api/docs")" = 404
+          # The TLS proxy would add the last address. The one before it is made up by the client.
+          login() {
+            curl --silent --output /dev/null --write-out '%{http_code}' "$web/api/auth/login" \
+              --header 'X-Requested-With: ci' --header "X-Forwarded-For: $1" --json '{}'
+          }
+          for i in $(seq 10); do test "$(login "198.51.100.$i, 203.0.113.1")" = 400; done
+          test "$(login '198.51.100.99, 203.0.113.1')" = 429
+          test "$(login '203.0.113.2')" = 400
       - if: failure()
         run: docker compose logs
