@@ -39,7 +39,7 @@ export interface Flags {
 export const HELP = `Creates a project with a NestJS API and an Angular app that have registration, login,
 email verification, password reset, social login and roles.
 
-Usage: create-nest-angular-auth [directory] [options]
+Usage: create-auth-starter [directory] [options]
 
   --providers <list>     Login providers: google, github, both separated by a comma, or none
   --mail <kind>          mailpit (shows mails on your machine, sends none) or smtp

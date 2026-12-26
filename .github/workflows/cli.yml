@@ -64,7 +64,7 @@ jobs:
       - name: Create a project from the package
         working-directory: ${{ runner.temp }}
         run: >-
-          npx --yes --package ./create-nest-angular-auth-*.tgz create-nest-angular-auth my-app
+          npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app
           --yes --providers ${{ matrix.providers }} ${{ matrix.admin-ui }}
       - name: Check that .env cannot be committed
         working-directory: ${{ runner.temp }}/my-app
@@ -104,7 +104,7 @@ jobs:
       - name: Create a project without installing its packages, and start it
         working-directory: ${{ runner.temp }}
         run: |
-          npx --yes --package ./create-nest-angular-auth-*.tgz create-nest-angular-auth my-app \
+          npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app \
             --yes --no-install --providers none --no-admin-ui
           cd my-app
           docker compose up --build --wait --wait-timeout 300

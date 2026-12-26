@@ -1,9 +1,9 @@
-# create-nest-angular-auth
+# create-auth-starter
 
 Creates a project with a NestJS API and an Angular app that have registration, login, email verification, password reset, social login, sessions in httpOnly cookies, roles and an audit log. It is made from [AuthTemplate](https://github.com/bugraOzd/auth-template), which documents the design and its limits.
 
 ```bash
-npx create-nest-angular-auth my-app
+npx create-auth-starter my-app
 ```
 
 Needs Node.js, and Docker with Compose to run the project.

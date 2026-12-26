@@ -248,7 +248,7 @@ No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider K
 ```
 apps/api       NestJS API
 apps/web       Angular app
-packages/cli   create-nest-angular-auth, creates a project from the rest
+packages/cli   create-auth-starter, creates a project from the rest
 docs/          guides, security notes and open questions
 ```
 
