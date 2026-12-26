@@ -47,6 +47,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Login or logout in another tab | The other tabs load again | They would show the previous user while acting as the new one |
 | Opening a verification link | The page asks for a click. The token is removed from the address | Mail scanners that open links must not verify an address. Costs one click |
 | Password fields | One field with "show" instead of typing it twice | Allows password managers and pasting, and shows typing mistakes |
+| Look of the web app | Colors and fonts are CSS variables in `apps/web/src/theme`, next to the logo. The name is the `<title>` of `index.html`. No theme editor and no set of themes | Each is changed in one place. The folder does not depend on Angular, so another web app can use it |
+| Dark mode | Follows the device. The user can choose light or dark, which is kept in local storage and applied by a small script file before the page is drawn | The page does not appear in the wrong colors first. An inline script would need an exception in the CSP |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
@@ -124,6 +126,10 @@ DoD: `npx create-auth-starter my-app` produces a project that passes its own tes
 ### Phase 9: Polish
 GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
 DoD: the comparison names its sources and says when another product is the better choice; the pictures are created by a script with made-up data; projects made by the CLI keep the license text and leave out what is only about the template.
+
+### Phase 10: Theming
+Colors, fonts, logo and app name each set in one place, light and dark mode with a choice for the user, a guide.
+DoD: Playwright covers the choice, that it is applied without waiting for the app, the name and the logo, and the contrast of the colors in both modes; the web app works with the CSP of the production image; projects made by the CLI pass their tests.
 
 ### Phase 12: Instructions for AI assistants
 `AGENTS.md` with the layout, commands, guides and security rules, also in created projects. `docs/ai-setup.md` for creating a project, which says what is not supported. `docs/add-feature.md` for a table with protected routes, tests and a page.

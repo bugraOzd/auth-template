@@ -51,6 +51,7 @@ The API describes its routes at http://localhost:3000/api/docs.
 \`pnpm dev\` starts the same services with live reload. After \`pnpm install\` and \`pnpm db:generate\` (creates the Prisma client), \`pnpm lint\`, \`pnpm typecheck\` and \`pnpm build\` work outside Docker.
 
 - [Add a feature](docs/add-feature.md)
+- [Change the look](docs/theming.md)
 - [Add a permission](docs/add-permission.md)
 - [Add a login provider](docs/add-oauth-provider.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)

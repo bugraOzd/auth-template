@@ -17,8 +17,7 @@ import { apiInterceptor } from './api/api.interceptor';
 import { routes } from './app.routes';
 import { Session } from './session/session';
 import { syncTabs } from './session/tab-sync';
-
-const APP_NAME = 'AuthTemplate';
+import { APP_NAME } from './ui/app-name';
 
 @Injectable()
 class PageTitle extends TitleStrategy {

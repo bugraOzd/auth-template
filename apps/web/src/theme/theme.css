@@ -1,0 +1,38 @@
+/*
+ * The look of the web app. The first color is for light mode, the second one for dark mode.
+ * docs/theming.md says how to change it, and e2e/theme.spec.ts checks that text stays readable.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Text */
+  --text: light-dark(#1c2024, #edeef0);
+  /* Less important text, such as hints */
+  --muted: light-dark(#5b6470, #a8b0ba);
+  /* Page, fields and dialogs */
+  --background: light-dark(#ffffff, #14171a);
+  /* Areas that stand out from the page */
+  --raised: light-dark(#f4f5f7, #1e2226);
+  /* Edges of fields and secondary buttons */
+  --border: light-dark(#7c8590, #7c8590);
+  /* Lines that only separate things */
+  --line: light-dark(#dcdfe4, #333940);
+  /* Links, main buttons and the focus outline */
+  --accent: light-dark(#0b57b7, #8ab8ff);
+  /* Text on main buttons */
+  --on-accent: light-dark(#ffffff, #0c1a2e);
+  /* Error messages */
+  --error: light-dark(#b3261e, #ffb4ab);
+
+  --font: system-ui, sans-serif;
+  --font-heading: var(--font);
+}
+
+/* Set by color-scheme.js and the setting in the footer. Without it, the system decides. */
+:root[data-color-scheme='light'] {
+  color-scheme: light;
+}
+
+:root[data-color-scheme='dark'] {
+  color-scheme: dark;
+}

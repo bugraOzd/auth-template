@@ -28,14 +28,15 @@ A pnpm monorepo with registration, login, email verification, password reset, so
 
 ## Guides
 
-| Task                                         | Guide                                                        |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| Add a feature: table, protected routes, page | [docs/add-feature.md](docs/add-feature.md)                   |
-| Limit a route to some users                  | [docs/add-permission.md](docs/add-permission.md)             |
-| Add a login provider                         | [docs/add-oauth-provider.md](docs/add-oauth-provider.md)     |
-| Send mails another way                       | [docs/switch-mail-provider.md](docs/switch-mail-provider.md) |
-| Put it on a server                           | [docs/deployment.md](docs/deployment.md)                     |
-| Threats, defenses and what is not covered    | [docs/SECURITY.md](docs/SECURITY.md)                         |
+| Task                                          | Guide                                                        |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| Add a feature: table, protected routes, page  | [docs/add-feature.md](docs/add-feature.md)                   |
+| Change colors, fonts, logo, name or dark mode | [docs/theming.md](docs/theming.md)                           |
+| Limit a route to some users                   | [docs/add-permission.md](docs/add-permission.md)             |
+| Add a login provider                          | [docs/add-oauth-provider.md](docs/add-oauth-provider.md)     |
+| Send mails another way                        | [docs/switch-mail-provider.md](docs/switch-mail-provider.md) |
+| Put it on a server                            | [docs/deployment.md](docs/deployment.md)                     |
+| Threats, defenses and what is not covered     | [docs/SECURITY.md](docs/SECURITY.md)                         |
 
 ## Commands
 
@@ -73,7 +74,7 @@ These keep the login safe. If a task seems to need an exception, ask first.
 2. **A session is not enough for data that belongs to someone.** Put the user ID from `@CurrentSession()` into the database query, never one from the request. For everything else, use `@RequirePermissions()`. The guards of the web app only decide what to show.
 3. **List each new route** with its expected access in `apps/api/test/support/routes.ts`. If that test fails, check whether the route is meant to be that open before you change the list.
 4. **Validate every input** with `validated()` and a `z.strictObject()`.
-5. **No tokens in the web app.** They are in httpOnly cookies, and `apps/web/src/app/api/api.interceptor.ts` does the rest. Do not use `localStorage` or an `Authorization` header.
+5. **No tokens in the web app.** They are in httpOnly cookies, and `apps/web/src/app/api/api.interceptor.ts` does the rest. Do not put them into `localStorage` or an `Authorization` header.
 6. **Answers must not show whether an email address has an account.** This applies to registration, login and password reset.
 7. **No own cryptography,** and no tokens or passwords stored as plain text.
 8. **No secrets or full email addresses** in logs, in the audit log or in Git.
