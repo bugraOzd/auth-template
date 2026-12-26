@@ -88,7 +88,7 @@ Run the three commands of step 2 again. `migrate` applies new migrations before 
 - **Readiness.** `/api/health` says that the process is up, not that the database can be reached.
 - **Monitoring and log collection.** Logs go to standard output as plain text. nginx logs addresses without their query, because the callback of a login contains a code. Check that your TLS proxy does the same.
 - **Old rows.** Expired sessions and audit rows are never deleted. Audit rows contain IPs, which are personal data in many countries.
-- **HSTS** is sent for all subdomains of the host, for one year. If a subdomain cannot use https, change it in `apps/web/nginx.conf.template` and `apps/api/src/app.setup.ts` first.
+- **HSTS** is sent for all subdomains of the host, for one year. If a subdomain cannot use https, change it in `nginx.conf.template` and `apps/api/src/app.setup.ts` first.
 - **The API on its own domain.** It must be reachable under `/api` on `WEB_ORIGIN`.
 
 The [open questions](OPEN_QUESTIONS.md) have the background, and [SECURITY.md](SECURITY.md) lists what is protected and how.

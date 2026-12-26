@@ -27,14 +27,16 @@ pnpm test
 docker compose --profile test up --detach --wait postgres-test mailpit-test
 pnpm test:e2e
 pnpm build
-pnpm --filter @auth-template/web exec playwright install chromium   # once
+pnpm --filter ./e2e exec playwright install chromium   # once
 pnpm test:browser
+WEB_APP=web-react pnpm test:browser
 ```
 
-CI runs the same. It also creates a project with `create-auth-starter` for each combination of login providers and admin pages, and runs the checks of each one.
+CI runs the same. It also creates a project with `create-auth-starter` for each combination of web app, login providers and admin pages, and runs the checks of each one.
 
+- A change in one web app usually belongs into the other one too. Both have to pass the same browser tests.
 - Add tests with the change. For a security rule, also test the attack that it prevents.
-- `create-auth-starter` edits the files of the template by their text. If one of its tests fails after your change in `apps/`, `docs/` or the root files, adjust `packages/cli/src/features.ts`.
+- `create-auth-starter` edits the files of the template by their text. If one of its tests fails after your change in `apps/`, `docs/` or the root files, adjust `packages/cli/src/features.ts` or `web-app.ts`. In the guides, a part under the heading `### Angular` or `### React` only goes into projects with that web app.
 - Update the README, `AGENTS.md` and `docs/` if behavior changes. Created projects get `AGENTS.md`, so it must be true there too. Do not claim that something is secure or fast without a test or a measurement in the repository.
 - Keep dependencies few, and say in the commit why a new one is needed.
 - Write commits like `fix: refuse an expired token`, with `feat:`, `fix:`, `test:`, `docs:` or `ci:`.
@@ -58,7 +60,7 @@ If you are unsure about a security decision, ask in the issue or add the questio
 If a page in `docs/images` looks different after your change, create the pictures again. This needs `ffmpeg`, the test containers and a build:
 
 ```bash
-pnpm --filter @auth-template/web screenshots
+pnpm --filter ./e2e screenshots
 ```
 
 It uses a new database with made-up people.

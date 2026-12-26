@@ -4,10 +4,11 @@ Instructions for an AI coding assistant whose user wants a project with login, r
 
 ## 1. Check that it fits
 
-It creates a **new** project with a NestJS API, an Angular app and PostgreSQL. Tell the user before you start if one of these applies:
+It creates a **new** project with a NestJS API, an Angular or React app and PostgreSQL. Tell the user before you start if one of these applies:
 
-- **Adding login to an existing application is not supported.** The tool only writes to a new or empty directory, and nothing merges its code into other code. What works is to create a new project and move the application into it. With another stack, use the code and [SECURITY.md](SECURITY.md) only as a reference, and say that you are writing new code that these tests do not cover.
-- **Other frameworks and databases are not supported.** The API without the Angular app has not been tried.
+- **Adding the login to an existing React app** is manual work, and the API still comes from a new project. Follow [this guide](add-to-react-app.md) instead of step 5 and later.
+- **Other existing applications are not supported.** The tool only writes to a new or empty directory, and nothing merges its code into other code. What works is to create a new project and move the application into it. With another stack, use the code and [SECURITY.md](SECURITY.md) only as a reference, and say that you are writing new code that these tests do not cover.
+- **Other frameworks and databases are not supported.** The API without a web app has not been tried.
 - **MFA, passkeys, SAML and multi-tenancy are not included.** [The comparison](comparison.md) names products that have them.
 
 Login with real Google and GitHub keys and a deployment on a public server have not been tried yet.
@@ -19,6 +20,7 @@ Ask once, for everything that the request does not already answer:
 | Question                                            | Default                  | Flag                                      |
 | --------------------------------------------------- | ------------------------ | ----------------------------------------- |
 | Directory? Its last part becomes the project name   | `my-app`                 | first argument                            |
+| Web app in Angular or React?                        | `angular`                | `--web angular` or `--web react`          |
 | Login with Google, GitHub, both or none?            | both                     | `--providers google,github`, or `none`    |
 | Where do mails go during development?               | `mailpit`, sends nothing | `--mail smtp --smtp-host … --smtp-port …` |
 | Sender of the mails?                                | `no-reply@example.com`   | `--mail-from …`                           |
@@ -40,7 +42,7 @@ The name can have at most 40 lowercase letters, digits and hyphens, and starts w
 ```bash
 npx pnpm@12.30.1 install
 npx pnpm@12.30.1 --filter ./packages/cli build
-node packages/cli/dist/cli.js ../my-app --yes --providers google,github --admin-ui
+node packages/cli/dist/cli.js ../my-app --yes --web react --providers google,github --admin-ui
 ```
 
 `--yes` uses the default for everything that has no flag. Without it, the tool asks questions and needs a terminal. It also installs the packages, and writes `.env` with random secrets.

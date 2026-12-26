@@ -1,10 +1,10 @@
 # AuthTemplate
 
-A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
+A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and an Angular or React app.
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 10 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 12 are built: the API and both web apps have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -88,10 +88,13 @@ Measured once, on 26 December 2026 on a Mac with Apple silicon: 172 seconds from
 
 Every start of the API container applies new migrations and runs the seed. Both change nothing when there is nothing new.
 
+The Angular app runs by default. For the React app, set `WEB_APP=web-react`. Docker Compose reads it from the environment or from `.env`, also for the production images. `pnpm test:browser` reads it from the environment only. A project made by the CLI has only one web app and no such variable.
+
 ### Guides
 
 - [Add a feature](docs/add-feature.md), with a table, protected routes, tests and a page
 - [Add a permission](docs/add-permission.md)
+- [Add the login to an existing React app](docs/add-to-react-app.md)
 - [Add a login provider](docs/add-oauth-provider.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
@@ -106,7 +109,7 @@ pnpm --filter ./packages/cli build
 node packages/cli/dist/cli.js ../my-app
 ```
 
-It asks for the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
+It asks for the web app, Angular or React, the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
 
 ### With an AI assistant
 
@@ -114,7 +117,7 @@ Give an AI coding assistant this task, with the path or address of your clone:
 
 > Read docs/ai-setup.md in `<this repository>` and create a project from it. Ask me the questions listed there first.
 
-[That guide](docs/ai-setup.md) covers new projects only. Adding the login to an existing application is not supported. The created project has an `AGENTS.md` with its commands, guides and security rules. Claude Code reads it through `CLAUDE.md`. The commands in both files were tried on one Mac, but no assistant has done the whole task from them yet.
+[That guide](docs/ai-setup.md) covers new projects only. For an existing React app, there is [another one](docs/add-to-react-app.md), and nothing merges the code automatically. The created project has an `AGENTS.md` with its commands, guides and security rules. Claude Code reads it through `CLAUDE.md`. The commands in both files were tried on one Mac, but no assistant has done the whole task from them yet.
 
 Do not run `npx create-auth-template`. That name on npm belongs to a project of someone else.
 
@@ -236,7 +239,15 @@ To deliver mail another way than SMTP, see the [guide](docs/switch-mail-provider
 
 ## Web app
 
-`apps/web` is an Angular app with standalone components, signals and Signal Forms. The parts to know when you build on it:
+Guards only decide what to show. Protect the data in the API, with `@RequirePermissions()`.
+
+The browser holds the tokens in httpOnly cookies, so the web app cannot read them. It stores only the choice of light or dark mode. Only one tab refreshes at a time, because the API takes a refresh token that arrives twice for a stolen one. This uses the Web Locks API, which browsers offer on https and on localhost.
+
+The colors, fonts and the logo are in `theme`. The [guide](docs/theming.md) also covers the name and dark mode.
+
+### Angular
+
+`apps/web` is an Angular app with standalone components, signals and Signal Forms. The parts to know:
 
 | Part | What it does |
 |---|---|
@@ -245,12 +256,18 @@ To deliver mail another way than SMTP, see the [guide](docs/switch-mail-provider
 | `src/app/session/has-permission.ts` | `<a *appHasPermission="'users:read'">` shows an element only with a permission |
 | `src/app/api/api.interceptor.ts` | Adds the CSRF header. After a 401 it refreshes the session and sends the request once more |
 | `src/app/forms` | Text field with label and errors, submit button, and `apiForm()`, which shows at each field what the API refuses |
-| `src/theme` | Colors, fonts and logo. The [guide](docs/theming.md) also covers the name and dark mode |
 | `src/app/home/home.ts` | The first page after login. Your application starts here |
 
-Guards and the directive only decide what to show. Protect the data in the API, with `@RequirePermissions()`.
+### React
 
-The browser holds the tokens in httpOnly cookies, so the web app cannot read them. It stores only the choice of light or dark mode. Only one tab refreshes at a time, because the API takes a refresh token that arrives twice for a stolen one. This uses the Web Locks API, which browsers offer on https and on localhost.
+`apps/web-react` is a React app with Vite and React Router. The parts to know:
+
+| Part | What it does |
+|---|---|
+| `src/app.tsx` | The frame of the app and your own pages |
+| `src/home.tsx` | The first page after login. Your application starts here |
+| `src/auth` | The pages for accounts, with the session, the API client and their styles. It imports nothing from outside, and its styles apply only inside its pages |
+| `src/auth/index.ts` | What your pages can use: `<RequireLogin>`, `<RequirePermission>`, `<HasPermission>`, `useSession()`, `useApi()`, `api`, and the parts of a form |
 
 ## Database changes
 
@@ -277,6 +294,9 @@ No MFA, passkeys, SAML or multi-tenancy. It is also code that you copy and maint
 ```
 apps/api       NestJS API
 apps/web       Angular app
+apps/web-react React app with the same pages
+theme          colors, fonts and logo of both
+e2e            browser tests, the same for both
 packages/cli   create-auth-starter, creates a project from the rest
 docs/          guides, comparison, security notes and open questions
 ```
@@ -288,12 +308,12 @@ pnpm test        # unit
 docker compose --profile test up --detach --wait postgres-test mailpit-test
 pnpm test:e2e    # API over HTTP against a real Postgres and Mailpit
 pnpm build       # test:browser runs the built API
-pnpm --filter @auth-template/web exec playwright install chromium   # once
+pnpm --filter ./e2e exec playwright install chromium   # once
 pnpm test:browser   # web app in Chromium, against the real API
 pnpm audit       # known vulnerabilities in dependencies, also in CI
 ```
 
-The browser tests use the ports 4300 and 3100, so `pnpm dev` can keep running. With `WEB_IMAGE`, they test the production image of the web app instead of the dev server, as CI does (see `apps/web/playwright.config.ts`).
+The browser tests use the ports 4300 and 3100, so `pnpm dev` can keep running. With `WEB_IMAGE`, they test the production image of the web app instead of the dev server, as CI does (see `e2e/playwright.config.ts`).
 
 Each e2e and browser run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
 
@@ -307,6 +327,7 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 | pnpm | 12.30.1 |
 | NestJS | 12.7.6 |
 | Angular | 22.3.4 |
+| React, React Router | 19.3.1, 8.5.5 |
 | TypeScript | 6.0.3 (Angular 22 does not support 7 yet) |
 | Prisma (CLI, client, pg adapter) | 7.10.1 |
 | argon2 | 0.45.3 |

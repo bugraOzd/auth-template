@@ -16,7 +16,7 @@ export const PERMISSIONS = [
 ] as const;
 ```
 
-The web app has a type with the same names, in `apps/web/src/app/api/models.ts`:
+The web app has a type with the same names, in its `api/models.ts`:
 
 ```ts
 export type Permission =
@@ -60,6 +60,10 @@ To give it to other roles, use the page "Roles" in the web app or `PUT /api/role
 
 ## 5. Use it in the web app
 
+A guard refuses the page, and the link to it is only shown to users with the permission. Both only decide what to show. The API decides what is allowed.
+
+### Angular
+
 ```ts
 { path: 'invoices', canActivate: [requirePermission('invoices:read')], … }
 ```
@@ -68,7 +72,24 @@ To give it to other roles, use the page "Roles" in the web app or `PUT /api/role
 <a *appHasPermission="'invoices:read'" routerLink="/invoices">Invoices</a>
 ```
 
-Both only decide what to show. The API decides what is allowed.
+### React
+
+```tsx
+{
+  path: '/invoices',
+  element: (
+    <RequirePermission permission="invoices:read">
+      <Invoices />
+    </RequirePermission>
+  ),
+}
+```
+
+```tsx
+<HasPermission permission="invoices:read">
+  <NavLink to="/invoices">Invoices</NavLink>
+</HasPermission>
+```
 
 ## Removing or renaming one
 

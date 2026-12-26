@@ -13,16 +13,32 @@ This is the repository of AuthTemplate itself.
 
 A pnpm monorepo with registration, login, email verification, password reset, social login, sessions, roles, permissions and an audit log already built. Extend these parts, do not build them again.
 
-| Path                                | Content                                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `apps/api`                          | NestJS API with Prisma and PostgreSQL. ES modules, so relative imports end in `.js` |
-| `apps/api/src/config/config.ts`     | Every environment variable, validated at the start                                  |
-| `apps/api/src/roles/permissions.ts` | Every permission                                                                    |
-| `apps/api/test`                     | Tests of the API over HTTP, against a real database                                 |
-| `apps/web`                          | Angular app with standalone components, signals and Signal Forms                    |
-| `apps/web/src/app/app.routes.ts`    | Every page and its guard                                                            |
-| `apps/web/src/app/api/models.ts`    | Types of the API's answers, written by hand                                         |
-| `apps/web/src/app/home/home.ts`     | First page after the login, meant to be replaced                                    |
+- `apps/api`: NestJS API with Prisma and PostgreSQL. ES modules, so relative imports end in `.js`
+- `apps/api/src/config/config.ts`: Every environment variable, validated at the start
+- `apps/api/src/roles/permissions.ts`: Every permission
+- `apps/api/test`: Tests of the API over HTTP, against a real database
+- `e2e`: Tests of the web app in a browser, against the real API
+- `theme`: Colors, fonts and logo
+
+### Angular
+
+- `apps/web`: Angular app with standalone components, signals and Signal Forms
+- `apps/web/src/app/app.routes.ts`: Every page and its guard
+- `apps/web/src/app/api/models.ts`: Types of the API's answers, written by hand
+- `apps/web/src/app/api/api.interceptor.ts`: Adds the CSRF header and refreshes the session
+- `apps/web/src/app/home/home.ts`: First page after the login, meant to be replaced
+
+### React
+
+- `apps/web-react`: React app with Vite and React Router
+- `apps/web-react/src/app.tsx`: The frame of the app and your own pages
+- `apps/web-react/src/home.tsx`: First page after the login, meant to be replaced
+- `apps/web-react/src/auth`: Pages for accounts, session and API client. It imports nothing from outside, and a test checks that
+- `apps/web-react/src/auth/index.ts`: What your own pages can use, such as `api`, `useApi()`, `useSession()` and `<RequireLogin>`
+- `apps/web-react/src/auth/routes.tsx`: Every page for accounts and its guard
+- `apps/web-react/src/auth/api/models.ts`: Types of the API's answers, written by hand
+
+## Before you write code
 
 [README.md](README.md) describes the configuration, the API, the web app and the tests. Read the installed version of a library in `package.json` before you rely on what you remember about it.
 
@@ -61,7 +77,7 @@ pnpm test
 docker compose --profile test up --detach --wait postgres-test mailpit-test
 pnpm test:e2e
 pnpm build
-pnpm test:browser    # needs the build, and once: pnpm --filter ./apps/web exec playwright install chromium
+pnpm test:browser    # needs the build, and once: pnpm --filter ./e2e exec playwright install chromium
 ```
 
 The tests create their own database and do not touch the one of the running app. Never delete the volumes of Docker Compose to fix a problem, because they hold the data of the running app.
@@ -74,7 +90,7 @@ These keep the login safe. If a task seems to need an exception, ask first.
 2. **A session is not enough for data that belongs to someone.** Put the user ID from `@CurrentSession()` into the database query, never one from the request. For everything else, use `@RequirePermissions()`. The guards of the web app only decide what to show.
 3. **List each new route** with its expected access in `apps/api/test/support/routes.ts`. If that test fails, check whether the route is meant to be that open before you change the list.
 4. **Validate every input** with `validated()` and a `z.strictObject()`.
-5. **No tokens in the web app.** They are in httpOnly cookies, and `apps/web/src/app/api/api.interceptor.ts` does the rest. Do not put them into `localStorage` or an `Authorization` header.
+5. **No tokens in the web app.** They are in httpOnly cookies, and the API client of the web app does the rest. Do not put them into `localStorage` or an `Authorization` header.
 6. **Answers must not show whether an email address has an account.** This applies to registration, login and password reset.
 7. **No own cryptography,** and no tokens or passwords stored as plain text.
 8. **No secrets or full email addresses** in logs, in the audit log or in Git.
