@@ -49,6 +49,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Password fields | One field with "show" instead of typing it twice | Allows password managers and pasting, and shows typing mistakes |
 | Look of the web app | Colors and fonts are CSS variables in `apps/web/src/theme`, next to the logo. The name is the `<title>` of `index.html`. No theme editor and no set of themes | Each is changed in one place. The folder does not depend on Angular, so another web app can use it |
 | Dark mode | Follows the device. The user can choose light or dark, which is kept in local storage and applied by a small script file before the page is drawn | The page does not appear in the wrong colors first. An inline script would need an exception in the CSP |
+| Second web app | React, next to the Angular one. A project made by the CLI gets one of them, always in `apps/web`. Both use the same API, theme and browser tests | The author wants to use the template in a React project. One set of browser tests keeps the two from drifting apart. Costs a second app to maintain |
+| React setup | Vite and React Router. No state library and no UI kit. The auth pages are one folder that does not depend on the rest of the app, and their styles apply only inside it | The folder can be moved into an existing React app without changing how that app looks |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
@@ -129,9 +131,19 @@ DoD: the comparison names its sources and says when another product is the bette
 Colors, fonts, logo and app name each set in one place, light and dark mode with a choice for the user, a guide.
 DoD: Playwright covers the choice, that it is applied without waiting for the app, the name and the logo, and the contrast of the colors in both modes; the web app works with the CSP of the production image; projects made by the CLI pass their tests.
 
+### Phase 11: React web app
+A second web app in `apps/web-react` with the pages and behavior of the Angular app: login, register, verify, forgot/reset, social buttons, profile, admin pages, route guards, theming.
+- Session handling follows the same rules: no tokens in JavaScript, one refresh at a time across tabs, one retry after a 401, tabs load again when the user changes, return addresses only inside the app.
+- It uses the theme of phase 10, which moves to a place that both web apps read.
+- Docker Compose and the production images work with either web app.
+- The CLI asks for the web app (`--web angular` or `--web react`, Angular by default) and removes the other one with its dependencies.
+- Guide: add the API and the React auth pages to an existing React app. It covers the shared origin, the CSP and the routes that mails link to.
+
+DoD: the same Playwright tests pass against both web apps, including keyboard navigation and the CSP of the production image; unit tests cover the refresh and the guards; a test shows that the styles of the auth pages change nothing outside them; projects made by the CLI pass their own tests for each combination of web app, providers and admin pages.
+
 ## 6. Later ideas (not committed)
 
-TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), other backend and frontend frameworks (for example React), which the CLI would then ask for.
+TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), other backend frameworks and more frontend frameworks, which the CLI would then ask for.
 
 ## 7. Testing and quality bar
 
