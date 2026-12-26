@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
-import { safeReturnUrl } from './guards';
+import { requirePermission, safeReturnUrl } from './guards';
 import { HasPermission } from './has-permission';
 import { Session } from './session';
 
@@ -15,12 +15,25 @@ import { Session } from './session';
 })
 class Host {}
 
+@Component({ template: '<h1>Protected</h1>' })
+class Protected {}
+
+const protectedRoute = {
+  path: 'protected',
+  canActivate: [requirePermission('users:read')],
+  component: Protected,
+};
+
 describe('route guards', () => {
   let session: Session;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([protectedRoute, ...routes]),
+      ],
     });
     session = TestBed.inject(Session);
   });
@@ -40,7 +53,7 @@ describe('route guards', () => {
     return { url: TestBed.inject(Router).url, heading };
   };
 
-  it.each(['/profile', '/admin/users', '/admin/roles', '/admin/audit?page=2'])(
+  it.each(['/profile', '/protected?page=2'])(
     'sends a guest from %s to the login page',
     async (url) => {
       await loadUser(null);
@@ -49,17 +62,14 @@ describe('route guards', () => {
     },
   );
 
-  it.each(['/admin/users', '/admin/roles', '/admin/audit'])(
-    'refuses %s without the permission',
-    async (url) => {
-      await loadUser([]);
-      expect((await open(url)).heading).toBe('No access');
-    },
-  );
+  it('refuses a page without the permission', async () => {
+    await loadUser(['audit:read']);
+    expect((await open('/protected')).heading).toBe('No access');
+  });
 
-  it('opens an admin page with the permission', async () => {
+  it('opens a page with the permission', async () => {
     await loadUser(['users:read']);
-    expect((await open('/admin/users')).heading).toBe('Users');
+    expect((await open('/protected')).heading).toBe('Protected');
   });
 
   it.each(['/login', '/register'])('sends a logged-in user away from %s', async (url) => {
@@ -83,7 +93,7 @@ describe('route guards', () => {
 });
 
 describe('safeReturnUrl', () => {
-  it.each(['/profile', '/admin/users?page=2'])('accepts %s', (url) => {
+  it.each(['/profile', '/profile?page=2'])('accepts %s', (url) => {
     expect(safeReturnUrl(url)).toBe(url);
   });
 

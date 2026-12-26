@@ -25,7 +25,7 @@ interface Options {
   /** On by default: adds the roles and permissions, like `pnpm db:seed`. */
   seed?: boolean;
   controllers?: Type[];
-  /** Stand-ins for Google and GitHub. Without them, no test can reach the real ones. */
+  /** Stand-ins for the providers. Without them, no test can reach the real ones. */
   oauthProviders?: OAuthProviderConfig[];
 }
 

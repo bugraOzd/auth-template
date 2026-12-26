@@ -42,10 +42,9 @@ test('keeps the session across tabs and ends it everywhere', async ({ context, p
   await expect(page).toHaveURL('/profile');
 });
 
-test('offers the login providers and explains a failed social login', async ({ page }) => {
+test('explains a failed social login and offers the login providers', async ({ page }) => {
   await page.goto('/login?error=oauth_cancelled');
   await expect(page.getByText('The login was cancelled.')).toBeVisible();
-  const google = page.getByRole('link', { name: 'Continue with Google' });
-  await expect(google).toHaveAttribute('href', '/api/auth/google');
-  await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
+  await expect(page.getByText('Continue with Google')).toHaveAttribute('href', '/api/auth/google');
+  await expect(page.getByText('Continue with GitHub')).toHaveAttribute('href', '/api/auth/github');
 });

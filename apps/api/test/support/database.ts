@@ -16,7 +16,7 @@ export function createDatabase(
   server: string,
   env: Record<string, string | undefined>,
 ): TestDatabase {
-  const name = `auth_template_e2e_${randomBytes(6).toString('hex')}`;
+  const name = `app_e2e_${randomBytes(6).toString('hex')}`;
   const url = new URL(server);
   url.pathname = name;
 

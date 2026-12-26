@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 const API_DIR = fileURLToPath(new URL('../../api', import.meta.url));
 
 const server = process.env.TEST_DATABASE_URL ?? 'postgresql://test:test@127.0.0.1:5433/postgres';
-const name = `auth_template_browser_${randomBytes(6).toString('hex')}`;
+const name = `app_browser_${randomBytes(6).toString('hex')}`;
 const url = new URL(server);
 url.pathname = name;
 

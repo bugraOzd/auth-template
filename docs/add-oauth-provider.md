@@ -1,6 +1,6 @@
 # Add a login provider
 
-Google and GitHub are built in. This guide adds GitLab as an example. The code below compiles and passes the checks of this repository, but it has not been tried with a real GitLab account.
+This guide adds login with GitLab as an example. The code below compiles and passes the checks of this repository, but it has not been tried with a real GitLab account.
 
 Before you start, check that the provider has these:
 
@@ -26,7 +26,7 @@ GITLAB_CLIENT_SECRET: z.string().optional(),
 
 ## 2. Describe the provider
 
-Use a Passport strategy for the provider if there is a maintained one. For a provider with OpenID Connect, `passport-oauth2` is enough. It is already installed as a dependency of the others, but add it as your own: `pnpm --filter @auth-template/api add passport-oauth2`.
+Use a Passport strategy for the provider if there is a maintained one. For a provider with OpenID Connect, `passport-oauth2` is enough. So far it is only installed for the tests, so add it as a dependency: `pnpm --filter @auth-template/api add passport-oauth2`.
 
 `apps/api/src/auth/oauth/gitlab.provider.ts`:
 
@@ -105,7 +105,7 @@ Never let an answer of the provider throw inside a callback, as `JSON.parse` wou
 Add it to the list in `apps/api/src/auth/oauth/oauth-providers.ts`:
 
 ```ts
-export const oauthProviders: OAuthProviderConfig[] = [google, github, gitlab];
+export const oauthProviders: OAuthProviderConfig[] = [/* … */ gitlab];
 ```
 
 The routes, cookies, account linking and audit events now work for it. No other code of the API changes.
@@ -114,13 +114,27 @@ For the label of the button, add the name to `LABELS` in `apps/web/src/app/auth/
 
 ## 4. Test it
 
-In `apps/api/test/support/oauth-server.ts`, add the keys to `OAUTH_KEYS` and `SECRETS`, and the provider to `providers` with the URLs of the stand-in:
+Describe what GitLab answers in `apps/api/test/support/gitlab.stand-in.ts`:
 
 ```ts
-{ ...gitlab, endpoints: { ...endpoints, userProfileURL: `${base}/userinfo` } },
+export const gitlabStandIn: ProviderStandIn = {
+  provider: gitlab,
+  env: { GITLAB_CLIENT_ID: 'gitlab-id', GITLAB_CLIENT_SECRET: 'gitlab-test-secret' },
+  loginPage: 'https://gitlab.com/oauth/authorize',
+  scope: 'openid email profile',
+  paths: { userProfileURL: '/gitlab/userinfo' },
+  answers: {
+    '/gitlab/userinfo': ({ id, email, verified, name }) => ({
+      sub: String(id),
+      email,
+      email_verified: verified,
+      name: name ?? undefined,
+    }),
+  },
+};
 ```
 
-Then add its name to `PROVIDERS` in `apps/api/test/oauth.e2e-spec.ts`. The tests for each provider then run for the new one too, among them an unverified email, which must be refused.
+Then add it to the list in `apps/api/test/support/real-providers.ts`. The tests in `oauth.e2e-spec.ts` for each provider then run for the new one too, among them an unverified email, which must be refused. A test fails while a provider has no stand-in.
 
 ## 5. Register the application
 
