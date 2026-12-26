@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { github } from '../auth/oauth/github.provider.js';
-import { google } from '../auth/oauth/google.provider.js';
+import { oauthProviders } from '../auth/oauth/oauth-providers.js';
 import { parseConfig } from './config.js';
 
 const example = parseEnv(
@@ -19,6 +18,9 @@ const production = {
   MAIL_FROM: 'no-reply@app.test',
 };
 
+/** The prefix of the variables of each login provider. */
+const providers = oauthProviders.map(({ name }) => name.toUpperCase().replaceAll('-', '_'));
+
 describe('parseConfig', () => {
   it('accepts an unedited .env.example in development', () => {
     expect(parseConfig(example)).toMatchObject({ NODE_ENV: 'development', PORT: 3000 });
@@ -26,7 +28,7 @@ describe('parseConfig', () => {
 
   it('turns no login provider on in an unedited .env.example', () => {
     const config = parseConfig(example);
-    expect([google, github].map((provider) => provider.credentials(config))).toEqual([null, null]);
+    for (const provider of oauthProviders) expect(provider.credentials(config)).toBeNull();
   });
 
   it('refuses an unedited .env.example in production', () => {
@@ -71,18 +73,19 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ ...production, [key]: '' })).toThrow(key);
   });
 
-  it.each(['SMTP_PASS', 'GOOGLE_CLIENT_SECRET', 'GITHUB_CLIENT_SECRET'])(
+  it.each(['SMTP_PASS', ...providers.map((provider) => `${provider}_CLIENT_SECRET`)])(
     'refuses a placeholder %s in production',
     (key) => {
-      const env = { ...production, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'value' };
-      const withGithub = { ...env, GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'value' };
-      expect(() => parseConfig({ ...withGithub, [key]: 'Change-Me' })).toThrow(
+      const user = key === 'SMTP_PASS' ? 'SMTP_USER' : key.replace('_SECRET', '_ID');
+      const env = { ...production, [user]: 'id' };
+      expect(() => parseConfig({ ...env, [key]: 'value' })).not.toThrow();
+      expect(() => parseConfig({ ...env, [key]: 'Change-Me' })).toThrow(
         `${key}: still contains the placeholder`,
       );
     },
   );
 
-  it.each(['GOOGLE', 'GITHUB'])('refuses a half-configured %s provider', (provider) => {
+  it.each(providers)('refuses a half-configured %s provider', (provider) => {
     expect(() => parseConfig({ ...production, [`${provider}_CLIENT_ID`]: 'id' })).toThrow(
       `${provider}_CLIENT_SECRET`,
     );

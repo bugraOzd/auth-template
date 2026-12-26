@@ -59,7 +59,7 @@ describe('request protection', () => {
   });
 
   it('rejects unlinking a provider without the X-Requested-With header', async () => {
-    await request(app.getHttpServer()).delete('/api/auth/google').expect(403);
+    await request(app.getHttpServer()).delete('/api/auth/some-provider').expect(403);
   });
 
   it('allows only the web origin through CORS', async () => {
@@ -143,11 +143,14 @@ describe('rate limit', () => {
     await api.post('change-password').expect(429);
   });
 
-  it.each(['google', 'google/callback?code=x'])('blocks the 11th GET %s', async (path) => {
-    // The provider is off here. The limit is checked before that.
-    for (let attempt = 0; attempt < 10; attempt++) await api.get(path).expect(404);
-    await api.get(path).expect(429);
-  });
+  it.each(['some-provider', 'some-provider/callback?code=x'])(
+    'blocks the 11th GET %s',
+    async (path) => {
+      // There is no such provider. The limit is checked before that.
+      for (let attempt = 0; attempt < 10; attempt++) await api.get(path).expect(404);
+      await api.get(path).expect(429);
+    },
+  );
 
   it('ignores X-Forwarded-For, so nobody gets around the limit with it', async () => {
     const statuses: number[] = [];

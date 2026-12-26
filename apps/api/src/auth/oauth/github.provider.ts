@@ -7,6 +7,9 @@ import {
   type OAuthVerify,
 } from './oauth-provider.js';
 
+/** GitHub refuses requests without one. */
+const USER_AGENT = 'auth-template';
+
 const profileSchema = z.object({
   _json: z.object({
     id: z.number().int().positive(),
@@ -19,10 +22,7 @@ const profileSchema = z.object({
 
 class GitHubStrategy extends Strategy {
   constructor(options: OAuthStrategyOptions, verify: OAuthVerify) {
-    super(
-      { ...options, scope: ['user:email'], allRawEmails: true, userAgent: 'auth-template' },
-      verify,
-    );
+    super({ ...options, scope: ['user:email'], allRawEmails: true, userAgent: USER_AGENT }, verify);
     // The strategy parses the email list outside of a try block. Without this check, a response
     // that is not JSON would be an uncaught exception and stop the process.
     const get = this._oauth2.get.bind(this._oauth2);

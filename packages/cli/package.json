@@ -1,0 +1,41 @@
+{
+  "name": "create-auth-starter",
+  "version": "0.1.0",
+  "description": "Creates a NestJS and Angular project with login, email verification, password reset, social login and roles",
+  "keywords": [
+    "angular",
+    "authentication",
+    "authorization",
+    "create",
+    "nestjs",
+    "prisma",
+    "template"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bugraOzd/auth-template.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "bin": {
+    "create-auth-starter": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

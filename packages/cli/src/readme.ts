@@ -1,0 +1,59 @@
+import type { Options } from './options.ts';
+
+/** Sections of the README of the template that are also true for a project made from it. */
+const SECTIONS = ['Configuration', 'API', 'Web app', 'Database changes', 'Tests'];
+
+/** Replaces the README of the template, which is about the template. */
+export function createReadme(templateReadme: string, title: string, options: Options): string {
+  const sections = SECTIONS.map((heading) => sectionOf(templateReadme, heading));
+  return `${introduction(title, options)}\n${sections.join('\n')}`;
+}
+
+function sectionOf(readme: string, heading: string): string {
+  const start = readme.indexOf(`\n## ${heading}\n`);
+  if (start < 0) throw new Error(`README.md has no section "${heading}"`);
+  const end = readme.indexOf('\n## ', start + 1);
+  return readme.slice(start + 1, end < 0 ? undefined : end + 1).trimEnd() + '\n';
+}
+
+function introduction(title: string, { smtp, adminUi }: Options): string {
+  const mails = smtp
+    ? 'Follow the link in the mail that you get. If none arrives, check the `SMTP_*` settings in `.env`, and `docker compose logs api`.'
+    : 'Open http://localhost:8025, where all mails arrive, and follow the link in the mail.';
+  return `# ${title}
+
+A NestJS API and an Angular app with registration, login, email verification, password reset and roles. Made from [AuthTemplate](https://github.com/bugraOzd/auth-template).
+
+## Start
+
+Needs Docker with Compose. \`.env\` has the settings and secrets of your machine. Git ignores it, so everyone who clones this project creates their own from \`.env.example\`.
+
+\`\`\`bash
+docker compose up --wait
+\`\`\`
+
+1. Open http://localhost:4200 and create an account.
+2. ${mails}
+3. Log in.
+
+The API describes its routes at http://localhost:3000/api/docs.
+
+**First admin:** set \`SEED_ADMIN_EMAIL\` in \`.env\` and start again. For an address without an account, "Forgot your password?" sets the password. ${
+    adminUi
+      ? 'Admins see the pages for users, roles and the audit log.'
+      : 'There are no pages for admins, but the API has routes for users, roles and the audit log.'
+  }
+
+**"Port is already allocated":** another program uses the port. For 5432, set \`POSTGRES_PORT=5434\` in \`.env\`, and the same port in \`DATABASE_URL\`.
+
+## Development
+
+\`pnpm dev\` starts the same services with live reload. After \`pnpm install\` and \`pnpm db:generate\` (creates the Prisma client), \`pnpm lint\`, \`pnpm typecheck\` and \`pnpm build\` work outside Docker.
+
+- [Add a permission](docs/add-permission.md)
+- [Add a login provider](docs/add-oauth-provider.md)
+- [Switch the mail provider](docs/switch-mail-provider.md)
+- [Deployment](docs/deployment.md)
+- [Security notes](docs/SECURITY.md)
+`;
+}

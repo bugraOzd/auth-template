@@ -1,0 +1,160 @@
+import { parseEnv } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { collectTemplate } from '../scripts/template-files.ts';
+import { generate } from '../src/generate.ts';
+import type { Options } from '../src/options.ts';
+import { type Files, Project } from '../src/project.ts';
+import { COMBINATIONS, DEFAULTS } from './combinations.ts';
+
+const template = collectTemplate();
+const create = (options: Partial<Options> = {}) => generate(template, { ...DEFAULTS, ...options });
+const text = (files: Files, path: string) => new Project(files).read(path);
+const envOf = (files: Files) => parseEnv(text(files, '.env'));
+
+/** The files that contain a text. The lockfile only has names of packages. */
+const filesWith = (files: Files, pattern: RegExp) =>
+  [...files].filter(([, content]) => pattern.test(content.toString('utf8'))).map(([path]) => path);
+
+describe('the template', () => {
+  it('has no files that are only about itself, and no secrets', () => {
+    const paths = [...template.keys()];
+    expect(paths).toContain('.env.example');
+    expect(paths).not.toContain('.env');
+    expect(paths).not.toContain('CLAUDE.md');
+    expect(paths).not.toContain('SPEC.md');
+    expect(paths.filter((path) => path.startsWith('packages/'))).toEqual([]);
+    expect(text(template, 'pnpm-lock.yaml')).not.toContain('packages/cli');
+  });
+});
+
+describe.each(COMBINATIONS)('$title', ({ options }) => {
+  const files = generate(template, options);
+
+  it('mentions a provider only if it was chosen', () => {
+    for (const [provider, pattern] of [
+      ['google', /google/i],
+      // Not the site github.com, nor the `github.` of GitHub Actions
+      ['github', /passport-github|github\.provider|github\.stand-in|GITHUB_CLIENT|with GitHub/],
+    ] as const) {
+      const found = filesWith(files, pattern);
+      if (options.providers.includes(provider)) expect(found).not.toEqual([]);
+      else expect(found).toEqual([]);
+    }
+  });
+
+  it('has the admin pages only if they were chosen', () => {
+    const found = filesWith(files, /admin\/(users|roles|audit)|admin-routes|app-pager|app-dialog/);
+    if (options.adminUi) expect(found).toContain('apps/web/src/app/app.routes.ts');
+    else expect(found).toEqual([]);
+    // The API is the same either way.
+    expect(files.has('apps/api/src/users/users.controller.ts')).toBe(true);
+  });
+
+  it('uses the chosen mail server', () => {
+    const env = envOf(files);
+    const compose = text(files, 'compose.yaml');
+    if (options.smtp) {
+      expect(env).toMatchObject({ SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465' });
+      expect(compose).not.toMatch(/SMTP_HOST|^ {2}mailpit:/m);
+    } else {
+      expect(compose).toContain('SMTP_HOST: mailpit');
+    }
+    expect(compose).toContain('  mailpit-test:');
+  });
+
+  it('has the name of the project everywhere', () => {
+    expect(JSON.parse(text(files, 'package.json'))).toMatchObject({ name: 'my-app' });
+    expect(text(files, 'compose.yaml')).toContain('\nname: my-app\n');
+    expect(text(files, 'compose.production.yaml')).toContain('\nname: my-app-production\n');
+    expect(text(files, 'apps/web/src/index.html')).toContain('<title>My App</title>');
+    // Only links to the template are left.
+    const link = /\[AuthTemplate\]|bugraOzd\/auth-template/g;
+    for (const path of filesWith(files, /auth-?template/i)) {
+      expect(text(files, path).replaceAll(link, ''), path).not.toMatch(/auth-?template/i);
+    }
+  });
+
+  it('links only to files that exist', () => {
+    for (const [path, content] of files) {
+      if (!path.endsWith('.md')) continue;
+      const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+      for (const [, link = ''] of content.toString('utf8').matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
+        if (!/^https?:/.test(link)) expect(files.has(folder + link), `${path}: ${link}`).toBe(true);
+      }
+    }
+  });
+});
+
+// So the tests of a project need to run only once for both kinds of mail provider.
+it('changes no code of the apps for a mail server', () => {
+  const mailpit = create();
+  const smtp = create({ smtp: { host: 'smtp.example.com', port: 587 } });
+  const changed = [...mailpit.keys()].filter(
+    (path) => !smtp.get(path)?.equals(mailpit.get(path) ?? Buffer.alloc(0)),
+  );
+  expect(changed.sort()).toEqual([
+    '.env',
+    '.env.example',
+    '.github/workflows/ci.yml',
+    'README.md',
+    'compose.yaml',
+    'docs/switch-mail-provider.md',
+  ]);
+  expect(smtp.size).toBe(mailpit.size);
+});
+
+describe('.env', () => {
+  it('has random secrets that differ between projects', () => {
+    const [first, second] = [envOf(create()), envOf(create())];
+    for (const env of [first, second]) {
+      expect(env.JWT_ACCESS_SECRET).toMatch(/^[0-9a-f]{64}$/);
+      expect(env.POSTGRES_PASSWORD).toMatch(/^[0-9a-f]{48}$/);
+      expect(env.DATABASE_URL).toContain(`:${env.POSTGRES_PASSWORD ?? '-'}@`);
+    }
+    expect(first.JWT_ACCESS_SECRET).not.toBe(second.JWT_ACCESS_SECRET);
+    expect(first.POSTGRES_PASSWORD).not.toBe(second.POSTGRES_PASSWORD);
+  });
+
+  it('is ignored by Git, and its secrets are in no other file', () => {
+    const files = create();
+    const { JWT_ACCESS_SECRET, POSTGRES_PASSWORD } = envOf(files);
+    expect(text(files, '.gitignore').split('\n')).toContain('.env');
+    for (const secret of [JWT_ACCESS_SECRET, POSTGRES_PASSWORD]) {
+      expect(filesWith(files, new RegExp(secret ?? '^'))).toEqual(['.env']);
+    }
+    expect(text(files, '.env.example')).toContain('change-me');
+    expect(Object.values(envOf(files)).join()).not.toContain('change-me');
+  });
+
+  it('has the answers', () => {
+    const env = envOf(create({ adminEmail: 'me@example.org', mailFrom: 'hello@example.org' }));
+    expect(env).toMatchObject({
+      SEED_ADMIN_EMAIL: 'me@example.org',
+      MAIL_FROM: 'hello@example.org',
+      GOOGLE_CLIENT_ID: '',
+      GITHUB_CLIENT_SECRET: '',
+    });
+  });
+});
+
+describe('Project', () => {
+  const project = () => new Project(new Map([['a.txt', Buffer.from('one\ntwo\ntwo\n')]]));
+
+  it('refuses a change that does not fit the template', () => {
+    expect(() => {
+      project().replace('a.txt', 'two', 'three');
+    }).toThrow('a.txt: expected "two" 1 time(s), found 2');
+    expect(() => {
+      project().replace('a.txt', 'four', 'three');
+    }).toThrow('found 0');
+    expect(() => {
+      project().removeLines('a.txt', 'two', 1);
+    }).toThrow('found 2');
+    expect(() => {
+      project().cut('a.txt', 'one', 'four');
+    }).toThrow('expected "four"');
+    expect(() => {
+      project().remove('b/');
+    }).toThrow('b/ is not in the template');
+  });
+});

@@ -1,12 +1,12 @@
 # Security
 
-What the API and the web app protect against, how, and what they do not cover. Written at the end of phase 5, extended in phase 6 for the web app and in phase 7 for the production images.
+What the API and the web app protect against, how, and what they do not cover.
 
 This is a self-assessment by the author. Nobody independent has reviewed or tested this project. "Tested" means that an automated test in the repository checks it. Test files are in `apps/api/test` unless a path is given. `web:` stands for `apps/web/src/app` and `browser:` for `apps/web/e2e`.
 
 ## Reporting a vulnerability
 
-There is no reporting process yet. It will be added with `CONTRIBUTING` in phase 9.
+There is no reporting process yet.
 
 ## What is protected
 
@@ -33,16 +33,16 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 ### Spoofing: pretending to be someone else
 
-| Threat                                                      | Defense                                                                                                                                                        | Tested in                              | What remains                                                                                               |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Guessing passwords                                          | 10 attempts per minute, IP and route. Policy of 10 to 128 characters and a common-password list                                                                | `protection`, `auth`                   | Guessing from many IPs is not slowed down. The list has only 78 entries                                    |
-| Using a stolen refresh token                                | Rotation. Using an old token again ends the whole session                                                                                                      | `session`                              | A thief who refreshes first has the session until the owner's next refresh                                 |
-| Using a copied access token                                 | 15 minutes at most, and it ends with its session                                                                                                               | `session`, `access-control`            | It works while the session lives. Tokens are not bound to a device                                         |
-| Forging a token                                             | HS256 only, issuer and expiry checked, secret of at least 32 characters. Production refuses the placeholder and secrets with fewer than 8 different characters | `session`, `src/config/config.spec.ts` | The check cannot tell whether a secret is really random                                                    |
-| Cross-site request forgery                                  | `SameSite=Lax`, and a header that a form on another site cannot send                                                                                           | `protection`, `access-control`         |                                                                                                            |
-| Forged or mixed-up social login                             | `state` and PKCE in a cookie that is limited to the callback of one provider                                                                                   | `oauth`                                |                                                                                                            |
-| Taking over an account through an unverified provider email | Never linked                                                                                                                                                   | `oauth`                                | The provider is trusted when it says "verified"                                                            |
-| Registering someone else's address first                    | The account is unusable until verified. Social login removes the first password                                                                                | `oauth`, `email-verification`          | The owner could open the link of a registration they did not make, see [open questions](OPEN_QUESTIONS.md) |
+| Threat                                                      | Defense                                                                                                                                                        | Tested in                              | What remains                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Guessing passwords                                          | 10 attempts per minute, IP and route. Policy of 10 to 128 characters and a common-password list                                                                | `protection`, `auth`                   | Guessing from many IPs is not slowed down. The list has only 78 entries                 |
+| Using a stolen refresh token                                | Rotation. Using an old token again ends the whole session                                                                                                      | `session`                              | A thief who refreshes first has the session until the owner's next refresh              |
+| Using a copied access token                                 | 15 minutes at most, and it ends with its session                                                                                                               | `session`, `access-control`            | It works while the session lives. Tokens are not bound to a device                      |
+| Forging a token                                             | HS256 only, issuer and expiry checked, secret of at least 32 characters. Production refuses the placeholder and secrets with fewer than 8 different characters | `session`, `src/config/config.spec.ts` | The check cannot tell whether a secret is really random                                 |
+| Cross-site request forgery                                  | `SameSite=Lax`, and a header that a form on another site cannot send                                                                                           | `protection`, `access-control`         |                                                                                         |
+| Forged or mixed-up social login                             | `state` and PKCE in a cookie that is limited to the callback of one provider                                                                                   | `oauth`                                |                                                                                         |
+| Taking over an account through an unverified provider email | Never linked                                                                                                                                                   | `oauth`                                | The provider is trusted when it says "verified"                                         |
+| Registering someone else's address first                    | The account is unusable until verified. Social login removes the first password                                                                                | `oauth`, `email-verification`          | The owner could open the link of a registration they did not make, see [open questions] |
 
 ### Tampering: changing data
 
@@ -81,7 +81,7 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 | Filling a mailbox                    | One mail of each kind per account and minute                                            | `password`, `email-verification` |                                                                          |
 | Locking out a user                   | No account lockout, so nobody can cause one                                             |                                  | See "Guessing passwords" for the other side of this                      |
 | A provider or mail server that hangs | Timeouts. Mails are sent in the background                                              | `oauth`, `password`              | A lost mail is not sent again                                            |
-| Filling the audit log                | Rate limits                                                                             |                                  | Rows are never deleted, see [open questions](OPEN_QUESTIONS.md)          |
+| Filling the audit log                | Rate limits                                                                             |                                  | Rows are never deleted, see [open questions]                             |
 
 ### Elevation of privilege
 
@@ -103,7 +103,7 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 | A mail link in the history or in a copied address | The token is removed from the address at once                                         | `web: auth/pages.spec.ts`, `browser: account`   | Until then, a browser extension or history sync can see it                                                                                                                         |
 | A mail scanner that opens the verification link   | The page waits for a click                                                            | `web: auth/pages.spec.ts`                       | A scanner that also clicks                                                                                                                                                         |
 | Showing one user while acting as another          | All tabs load again when someone logs in or out                                       | `browser: session`                              |                                                                                                                                                                                    |
-| Seeing admin pages without the permission         | Guards and hidden links are for convenience. The API refuses the data                 | `web: session/guards.spec.ts`, `access-control` | The code of the pages can be downloaded by anyone. It contains no data                                                                                                             |
+| Seeing a page without the permission              | Guards and hidden links are for convenience. The API refuses the data                 | `web: session/guards.spec.ts`, `access-control` | The code of the pages can be downloaded by anyone. It contains no data                                                                                                             |
 
 ## Defense against password guessing
 
@@ -116,10 +116,10 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 - A session ends after 7 days without a refresh, on logout, when a refresh token is used twice, on a password reset, when the user is deactivated, and, for the user's other sessions, on a password change.
 - There is no maximum age and no limit on the number of sessions.
-- A session here is independent of the one at Google or GitHub. Logging out there does not end it.
+- A session here is independent of the one at the login provider. Logging out there does not end it.
 - Every request that needs a session checks in the database that it still exists. This costs one query per request. The alternative was to trust the token alone, which kept a copied token working for up to 15 minutes after logout.
 
-Ways to log in: password, Google and GitHub. All of them refuse an inactive user and need a verified email (for the password, unless `REQUIRE_EMAIL_VERIFICATION` is off). All count as one factor, whatever the provider did.
+Ways to log in: password and social login. All of them refuse an inactive user and need a verified email (for the password, unless `REQUIRE_EMAIL_VERIFICATION` is off). All count as one factor, whatever the provider did.
 
 ## What is logged
 
@@ -256,7 +256,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 6.2.9 At least 64 characters allowed                    | Met         | 128                                                                                                                    |
 | 6.2.10 No forced password change                        | Met         |                                                                                                                        |
 | 6.2.12 Breached passwords                               | Not covered |                                                                                                                        |
-| 6.3.3 Multi-factor authentication                       | Not covered | Out of scope in `SPEC.md`                                                                                              |
+| 6.3.3 Multi-factor authentication                       | Not covered | Not planned                                                                                                            |
 | 6.4.3 Secure password reset                             | Met         | `password`                                                                                                             |
 | 6.4.4 Lost factor                                       | n/a         | No second factor                                                                                                       |
 | 6.5.1 to 6.5.4 Codes: once, hashed, random, long enough | Met         | Applied to mail links                                                                                                  |
@@ -269,13 +269,13 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 7.1.2 Documented number of sessions                     | Met         | No limit                                                                                                               |
 | 7.1.3, 7.6.1 Sessions with providers                    | Met         | Independent, as documented above                                                                                       |
 | 7.3.1 Inactivity timeout                                | Met         | 7 days (`session`)                                                                                                     |
-| 7.3.2 Maximum session lifetime                          | Not covered | See [open questions](OPEN_QUESTIONS.md)                                                                                |
+| 7.3.2 Maximum session lifetime                          | Not covered | See [open questions]                                                                                                   |
 | 7.4.3 End other sessions after a change                 | Partial     | Password change and reset, yes (`password`). Unlinking a provider, no                                                  |
 | 7.4.4 Visible logout                                    | Met         | On every page (`browser: session`)                                                                                     |
 | 7.4.5 Admins can end sessions                           | Partial     | Only by deactivating the user                                                                                          |
 | 7.5.1 Log in again before sensitive changes             | Partial     | For the password. Not for unlinking. The email cannot be changed                                                       |
-| 7.5.2 Users see and end their sessions                  | Not covered | A later idea in `SPEC.md`                                                                                              |
-| 7.6.2 No session without an action                      | Partial     | Another site can send a browser to the login with Google or GitHub, and the provider may not ask                       |
+| 7.5.2 Users see and end their sessions                  | Not covered | Not built                                                                                                              |
+| 7.6.2 No session without an action                      | Partial     | Another site can send a browser to the login of a provider, and the provider may not ask                               |
 | 8.1.2, 8.2.3 Access to fields                           | Met         | Fixed fields per route, unknown ones rejected (`admin`)                                                                |
 | 8.4.1 Tenants                                           | n/a         |                                                                                                                        |
 | 9.2.2 Type of token                                     | Partial     | Only access tokens are JWTs, but they carry no type                                                                    |
@@ -301,3 +301,5 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 16.5.1 Generic error messages                           | Met         | `protection`                                                                                                           |
 | 16.5.2 Failing external services                        | Met         | Mail server and providers (`password`, `oauth`)                                                                        |
 | 16.5.3 Fail closed                                      | Met         | An error in a guard refuses the request                                                                                |
+
+[open questions]: OPEN_QUESTIONS.md

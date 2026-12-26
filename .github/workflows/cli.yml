@@ -1,0 +1,115 @@
+name: CLI
+
+# Not on pushes to main, because the merged pull request has run the same.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Creates a project for each combination and runs the project's own checks. The kind of mail
+  # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
+  project:
+    name: ${{ matrix.providers }} ${{ matrix.admin-ui }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        providers: ['google,github', google, github, none]
+        admin-ui: [--admin-ui, --no-admin-ui]
+    services:
+      # Same as in ci.yml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+      mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+          - 1026:1025
+          - 8026:8025
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - &pack
+        name: Pack the CLI as npm would
+        run: |
+          pnpm install --frozen-lockfile --filter ./packages/cli
+          cd packages/cli
+          npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Create a project from the package
+        working-directory: ${{ runner.temp }}
+        run: >-
+          npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app
+          --yes --providers ${{ matrix.providers }} ${{ matrix.admin-ui }}
+      - name: Check that .env cannot be committed
+        working-directory: ${{ runner.temp }}/my-app
+        run: |
+          test -f .env
+          git init --quiet
+          git add --all
+          test -z "$(git ls-files .env)"
+      - name: Check that pnpm would write the same lockfile
+        working-directory: ${{ runner.temp }}/my-app
+        run: |
+          cp pnpm-lock.yaml ../pnpm-lock.yaml
+          pnpm install --lockfile-only --no-frozen-lockfile
+          diff ../pnpm-lock.yaml pnpm-lock.yaml
+      # Playwright without --with-deps, as in ci.yml
+      - name: Run the checks of the project
+        working-directory: ${{ runner.temp }}/my-app
+        run: |
+          pnpm db:generate
+          pnpm lint
+          pnpm format:check
+          pnpm typecheck
+          pnpm test
+          pnpm test:e2e
+          pnpm build
+          pnpm --filter ./apps/web exec playwright install chromium
+          pnpm test:browser
+
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *pack
+      - name: Create a project without installing its packages, and start it
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app \
+            --yes --no-install --providers none --no-admin-ui
+          cd my-app
+          docker compose up --build --wait --wait-timeout 300
+          curl --fail --silent --show-error http://localhost:4200/api/health
+          curl --fail --silent --show-error http://localhost:4200/ | grep '<title>My App</title>'
+      - if: failure()
+        working-directory: ${{ runner.temp }}/my-app
+        run: docker compose logs

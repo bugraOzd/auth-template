@@ -52,7 +52,11 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
 | Validation | Whitelist DTOs, reject unknown fields | OWASP |
 | Repo layout | pnpm monorepo | Shared types, one clone |
-| Distribution | GitHub template repo and `create-auth-template` CLI | Chosen by the author |
+| Distribution | GitHub template repo and a CLI, `create-auth-starter` | Chosen by the author. `create-auth-template` belongs to someone else on npm. The name has no framework in it, because others may follow |
+| How the CLI removes features | Edits in the CLI, each of which fails if the template does not look as expected. No markers in the code of the template | Whoever clones the template sees normal code. A change that breaks the CLI fails its tests |
+| Secrets in the CLI | It creates the JWT secret and the database password at random. It does not ask for client secrets or the SMTP password, and has no flags for them | Flags end up in the shell history and in process lists. The owner puts these into `.env` |
+| What stays without a login provider | The code that all providers share, with its tests. The routes answer 404 | A provider can be added later. Costs some code that is not used |
+| What stays without the admin pages | The API routes for users, roles and the audit log | Permissions need a way to be managed |
 
 Check current library versions before installing. Record exact versions in the README.
 
@@ -111,15 +115,15 @@ DoD: Playwright covers register-verify-login, reset password, admin role assignm
 DoD: a fresh clone reaches a working login in under 5 minutes following only the README (timed once, number reported honestly).
 
 ### Phase 8: CLI
-`packages/cli`, published as `create-auth-template`. Interactive and flag mode: project name, which providers (Google/GitHub), mail provider, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
-DoD: `npx create-auth-template my-app` produces a project that passes its own tests for each feature combination in a CI matrix.
+`packages/cli`, to be published as `create-auth-starter`. Interactive and flag mode: project name, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
+DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other two choices.
 
 ### Phase 9: Polish
 GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
 
 ## 6. Later ideas (not committed)
 
-TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), React frontend.
+TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), other backend and frontend frameworks (for example React), which the CLI would then ask for.
 
 ## 7. Testing and quality bar
 

@@ -54,7 +54,8 @@ jobs:
       - run: pnpm test
       - run: pnpm test:e2e
       - run: pnpm build
-      - run: pnpm --filter @auth-template/web exec playwright install --with-deps chromium
+      # Without --with-deps: the runner has the libraries, and the Ubuntu mirrors can be very slow.
+      - run: pnpm --filter @auth-template/web exec playwright install chromium
       - run: pnpm test:browser
       - name: Run the browser tests again, against nginx with its Content-Security-Policy
         run: |

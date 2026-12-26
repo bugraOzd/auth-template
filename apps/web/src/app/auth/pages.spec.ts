@@ -52,9 +52,9 @@ describe('account pages', () => {
   };
 
   it('shows only the providers that are turned on', async () => {
-    await open('/login', ['github']);
+    await open('/login', ['some-provider']);
     const links = [...page().querySelectorAll('app-social-login a')];
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/api/auth/github']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/api/auth/some-provider']);
   });
 
   it('does not show unknown text from the address', async () => {

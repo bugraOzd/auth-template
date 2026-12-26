@@ -1,21 +1,22 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { github } from '../../src/auth/oauth/github.provider.js';
-import { google } from '../../src/auth/oauth/google.provider.js';
-import type { OAuthProviderConfig } from '../../src/auth/oauth/oauth-provider.js';
+import type { OAuthEndpoints, OAuthProviderConfig } from '../../src/auth/oauth/oauth-provider.js';
+import { type AppConfig, parseConfig } from '../../src/config/config.js';
 
-export const OAUTH_KEYS = {
-  GOOGLE_CLIENT_ID: 'google-id',
-  GOOGLE_CLIENT_SECRET: 'google-test-secret',
-  GITHUB_CLIENT_ID: 'github-id',
-  GITHUB_CLIENT_SECRET: 'github-test-secret',
-};
-
-const SECRETS: Record<string, string> = {
-  [OAUTH_KEYS.GOOGLE_CLIENT_ID]: OAUTH_KEYS.GOOGLE_CLIENT_SECRET,
-  [OAUTH_KEYS.GITHUB_CLIENT_ID]: OAUTH_KEYS.GITHUB_CLIENT_SECRET,
-};
+/** What the tests need to know about a provider to stand in for it. */
+export interface ProviderStandIn {
+  provider: OAuthProviderConfig;
+  /** The variables that turn it on. */
+  env: Record<string, string>;
+  /** The real address that the browser is sent to. */
+  loginPage: string;
+  scope: string;
+  /** Where the profile is read from, as paths of the stand-in. */
+  paths: Pick<OAuthEndpoints, 'userProfileURL' | 'userEmailURL'>;
+  /** What the provider answers at each of these paths. */
+  answers: Record<string, (person: Person) => unknown>;
+}
 
 export interface Person {
   id: number;
@@ -32,11 +33,21 @@ export const person = (email: string, changes: Partial<Person> = {}): Person => 
   ...changes,
 });
 
+/** Only so that the configuration can be read. */
+const REQUIRED_CONFIG = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgresql://localhost/unused',
+  JWT_ACCESS_SECRET: 'unused'.repeat(6),
+  SMTP_HOST: 'unused',
+  SMTP_PORT: '1',
+  MAIL_FROM: 'unused',
+};
+
 type Fault = 'hang' | 'not-json' | 'error';
 
 /**
- * Stands in for Google and GitHub. The real strategies talk to it over HTTP, and it checks what a
- * real provider checks: client secret, redirect URI, PKCE verifier, and that a code is used once.
+ * Stands in for the providers. Their strategies talk to it over HTTP, and it checks what a real
+ * provider checks: client secret, redirect URI, PKCE verifier, and that a code is used once.
  */
 export class OAuthServer {
   private readonly server: Server = createServer((request, response) => {
@@ -49,6 +60,13 @@ export class OAuthServer {
   /** The tokens that were given out. None of them may be stored or logged. */
   readonly accessTokens: string[] = [];
 
+  constructor(private readonly standIns: ProviderStandIn[]) {}
+
+  /** The variables that turn all of the providers on. */
+  get env(): Record<string, string> {
+    return Object.assign({}, ...this.standIns.map(({ env }) => env)) as Record<string, string>;
+  }
+
   async listen(): Promise<void> {
     await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
   }
@@ -58,21 +76,18 @@ export class OAuthServer {
     await new Promise((resolve) => this.server.close(resolve));
   }
 
-  /** The real providers with only the URLs changed. */
+  /** The providers with only the URLs changed. */
   get providers(): OAuthProviderConfig[] {
     const base = `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}`;
-    const endpoints = { authorizationURL: `${base}/authorize`, tokenURL: `${base}/token` };
-    return [
-      { ...google, endpoints: { ...endpoints, userProfileURL: `${base}/userinfo` } },
-      {
-        ...github,
-        endpoints: {
-          ...endpoints,
-          userProfileURL: `${base}/user`,
-          userEmailURL: `${base}/user/emails`,
-        },
+    return this.standIns.map(({ provider, paths }) => ({
+      ...provider,
+      endpoints: {
+        authorizationURL: `${base}/authorize`,
+        tokenURL: `${base}/token`,
+        userProfileURL: base + paths.userProfileURL,
+        ...(paths.userEmailURL && { userEmailURL: base + paths.userEmailURL }),
       },
-    ];
+    }));
   }
 
   /** What happens when a person agrees on the provider's page: the code for the callback. */
@@ -104,18 +119,10 @@ export class OAuthServer {
       send(401, {});
       return;
     }
-    const { id, email, verified, name } = person;
-    if (request.url === '/userinfo') {
-      send(200, { sub: String(id), email, email_verified: verified, name: name ?? undefined });
-    } else if (request.url === '/user') {
-      // The public email of the profile has no verified flag and must not be used.
-      send(200, { id, login: 'octocat', name, email: 'public-profile@example.com' });
-    } else {
-      send(200, [
-        { email: `other-${email}`, primary: false, verified: true, visibility: null },
-        { email, primary: true, verified, visibility: 'private' },
-      ]);
-    }
+    const answers = this.standIns.map(({ answers }) => answers[request.url ?? '']);
+    const answer = answers.find((candidate) => candidate !== undefined);
+    if (answer) send(200, answer(person));
+    else send(404, {});
   }
 
   private exchange(form: URLSearchParams): string | null {
@@ -130,7 +137,7 @@ export class OAuthServer {
       .digest('base64url');
     const valid =
       clientId === request.get('client_id') &&
-      form.get('client_secret') === SECRETS[clientId] &&
+      form.get('client_secret') === this.secretOf(clientId) &&
       form.get('redirect_uri') === request.get('redirect_uri') &&
       request.get('code_challenge_method') === 'S256' &&
       challenge === request.get('code_challenge');
@@ -139,6 +146,13 @@ export class OAuthServer {
     this.accessTokens.push(accessToken);
     this.people.set(accessToken, person);
     return accessToken;
+  }
+
+  private secretOf(clientId: string): string | undefined {
+    const config: AppConfig = parseConfig({ ...REQUIRED_CONFIG, ...this.env });
+    return this.standIns
+      .map(({ provider }) => provider.credentials(config))
+      .find((credentials) => credentials?.clientID === clientId)?.clientSecret;
   }
 }
 

@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 7 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 8 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -29,11 +29,13 @@ In the web app, tested in a browser:
 - A session that refreshes without the user noticing, also with several tabs open
 - Forms that work with the keyboard only and connect their errors to the fields for screen readers
 
-Planned:
+Command line tool, tested for each combination of login providers and admin pages:
 
-- CLI scaffolding: `npx create-auth-template my-app`
+- Creates a project under your name, without the login providers and admin pages you do not want, and with random secrets in `.env`. See [Create a project](#create-a-project)
 
 ## Quick start
+
+This runs the template itself. To start your own project from it, see [Create a project](#create-a-project).
 
 Needs Git and Docker with Compose. The values in `.env.example` work for local development as they are.
 
@@ -76,9 +78,23 @@ Every start of the API container applies new migrations and runs the seed. Both 
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
 
+## Create a project
+
+`packages/cli` creates a project from this template. It is not published to npm yet, so build it from a clone first:
+
+```bash
+pnpm install
+pnpm --filter ./packages/cli build
+node packages/cli/dist/cli.js ../my-app
+```
+
+It asks for the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
+
+Do not run `npx create-auth-template`. That name on npm belongs to a project of someone else.
+
 ## Configuration
 
-All variables are validated at startup. Those for features that are not built yet are checked but have no effect.
+All variables are validated at startup.
 
 | Variable | Purpose |
 |---|---|
@@ -121,9 +137,9 @@ State-changing requests need an `X-Requested-With` header with any value.
 | `POST /api/auth/change-password` | 204 | Needs a session. Body: `currentPassword`, `newPassword`. Ends all other sessions and replaces both cookies |
 | `GET /api/auth/me` | 200 | The logged-in user, with `hasPassword`, `linkedProviders` and `permissions` |
 | `GET /api/auth/providers` | 200 | The login providers that have keys |
-| `GET /api/auth/google`, `GET /api/auth/github` | 302 | Open it in the browser, not with a script. Redirects to the provider. 404 without keys |
+| `GET /api/auth/<provider>` | 302 | Open it in the browser, not with a script. Redirects to the provider. 404 without keys |
 | `GET /api/auth/<provider>/callback` | 302 | Sets both cookies and redirects to `WEB_ORIGIN`, or to `/login?error=<code>` |
-| `DELETE /api/auth/google`, `DELETE /api/auth/github` | 204 | Needs a session. Unlinks the provider. 409 if it is the only way to log in |
+| `DELETE /api/auth/<provider>` | 204 | Needs a session. Unlinks the provider. 409 if it is the only way to log in |
 | `GET /api/users` | 200 | `users:read`. Pages: `?page=1&pageSize=20`, at most 100 per page |
 | `PATCH /api/users/:id` | 200 | `users:write`. Body: `displayName`, `isActive`. Deactivating ends all sessions |
 | `PUT /api/users/:id/roles` | 200 | `roles:manage`. Body: `roleIds`. Replaces all assigned roles |
@@ -160,7 +176,12 @@ To add a permission, see the [guide](docs/add-permission.md).
 
 ### Social login
 
-Create an OAuth client at [Google](https://console.cloud.google.com/apis/credentials) (type "Web application") or an [OAuth app at GitHub](https://github.com/settings/developers), and set the ID and secret in `.env`. The callback URL is `<WEB_ORIGIN>/api/auth/google/callback` or `<WEB_ORIGIN>/api/auth/github/callback`, so for local development `http://localhost:4200/api/auth/google/callback`. The API must be reachable under `/api` on `WEB_ORIGIN`.
+Create an OAuth client, and set its ID and secret in `.env`:
+
+- **Google:** a [client of type "Web application"](https://console.cloud.google.com/apis/credentials) with the callback URL `<WEB_ORIGIN>/api/auth/google/callback`
+- **GitHub:** an [OAuth app](https://github.com/settings/developers) with the callback URL `<WEB_ORIGIN>/api/auth/github/callback`
+
+For local development, `<WEB_ORIGIN>` is `http://localhost:4200`. The API must be reachable under `/api` on `WEB_ORIGIN`.
 
 What happens after the provider confirms who the user is:
 
@@ -177,7 +198,7 @@ A user without a password can set one through the password reset. After unlinkin
 
 The error codes for the login page are `oauth_cancelled`, `oauth_email_not_verified` and `oauth_failed`. The exact reason of a failure is in the audit log. The login page shows a text for each.
 
-The e2e tests run the real Passport strategies against a local stand-in for both providers. To add a provider, see the [guide](docs/add-oauth-provider.md).
+The e2e tests run the Passport strategies against a local stand-in for the providers. To add a provider, see the [guide](docs/add-oauth-provider.md).
 
 ### Mails
 
@@ -227,7 +248,7 @@ No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider K
 ```
 apps/api       NestJS API
 apps/web       Angular app
-packages/cli   create-auth-template (planned)
+packages/cli   create-auth-starter, creates a project from the rest
 docs/          guides, security notes and open questions
 ```
 
