@@ -35,7 +35,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Refused requests | A 403 for a logged-in user is written to the audit log, with the route pattern and not the URL | Shows attempts to get more rights. A URL could contain something private |
 | Log redaction | The logger masks what looks like a secret, a token or an email | Safety net for messages of libraries. Code must still not log them |
 | Production checks | Besides placeholders, `http` origins and secrets with fewer than 8 different characters are refused | Catches settings that would make cookies or tokens unsafe |
-| Response headers | CSP `default-src 'none'` and `Cache-Control: no-store` on every answer of the API | It sends JSON and redirects only, often with personal data |
+| Response headers | CSP `default-src 'none'` on every answer of the API except the docs, and `Cache-Control: no-store` on every answer | It sends JSON and redirects only, often with personal data |
+| API docs | `@nestjs/swagger` at `/api/docs`, generated from the zod schemas that validate requests. `API_DOCS_ENABLED` decides, by default off in production. Served without a login, and with a CSP of their own that allows inline styles but no inline scripts | One description cannot differ from the other. An attacker gets no list of routes from a deployment that did not ask for it |
 | Vulnerable dependencies | `pnpm audit` fails CI from moderate severity on, also weekly. Fixes come as updates or overrides | Advisories appear without a change in the repository |
 | Who is logged in, for the web app | `GET /api/auth/me` returns the permissions and linked providers, `GET /api/auth/providers` the providers that are turned on. The web app uses them only to decide what to show | Two lists in two places would drift apart. The API checks every request anyway |
 | Refresh in several tabs | One tab refreshes at a time (Web Locks API), and asks first whether another one has done it. The API has no grace period | A grace period would also help a thief. Needs https or localhost, like the lock itself |
@@ -67,7 +68,7 @@ Every path starts with `/api`, in every environment.
 
 Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/providers`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback, `DELETE /api/auth/google` and `DELETE /api/auth/github` (unlink).
 Users/RBAC (permission-protected): `GET /api/users`, `PATCH /api/users/:id`, `PUT /api/users/:id/roles`, `GET /api/roles`, `POST /api/roles`, `PUT /api/roles/:id/permissions`, `GET /api/audit`.
-Ops: `GET /api/health`. OpenAPI docs at `/api/docs` (disabled in production by default).
+Ops: `GET /api/health`. OpenAPI docs at `/api/docs`, and the document at `/api/docs-json` (disabled in production by default).
 
 ## 5. Phases
 

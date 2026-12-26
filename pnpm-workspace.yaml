@@ -7,6 +7,8 @@ packages:
 allowBuilds:
   '@parcel/watcher': false
   '@prisma/engines': false
+  # Usage statistics of Swagger UI. Nothing here needs them.
+  '@scarf/scarf': false
   argon2: false
   esbuild: false
   lmdb: false

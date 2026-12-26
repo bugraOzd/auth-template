@@ -2,7 +2,6 @@ import {
   Controller,
   Delete,
   Get,
-  HttpCode,
   HttpStatus,
   Inject,
   Logger,
@@ -12,12 +11,19 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import {
+  ApiConflictResponse,
+  ApiFoundResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { Client, type ClientInfo } from '../../common/client-info.js';
 import { errorCode } from '../../common/error-code.js';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { validated } from '../../common/zod-validation.pipe.js';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
+import { Answer } from '../../docs/answer.decorator.js';
 import type { Session } from '../access-token.service.js';
 import { AuthCookies } from '../auth-cookies.js';
 import { CREDENTIALS_LIMIT, CurrentSession, Public } from '../auth.decorators.js';
@@ -30,7 +36,7 @@ import {
 } from './oauth.dto.js';
 import { type OAuthLoginResult, OAuthService, type RefusalReason } from './oauth.service.js';
 
-const Provider = () => Param('provider', new ZodValidationPipe(providerSchema));
+const Provider = () => Param('provider', validated(providerSchema));
 
 /** What the login page is told. The exact reason of any other refusal is only in the audit log. */
 const PUBLIC_ERRORS: Partial<Record<RefusalReason, string>> = {
@@ -54,9 +60,15 @@ export class OAuthController {
   @Public()
   @Throttle(CREDENTIALS_LIMIT)
   @Get()
+  @ApiOperation({
+    summary: 'Log in with a provider',
+    description: 'Open the address in the browser. A script cannot follow the redirect.',
+  })
+  @ApiFoundResponse({ description: 'Redirects to the provider' })
+  @ApiNotFoundResponse({ description: 'The provider is not turned on' })
   async start(
     @Provider() provider: string,
-    @Query(new ZodValidationPipe(startQuerySchema)) _query: object,
+    @Query(validated(startQuerySchema)) _query: object,
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
@@ -68,9 +80,14 @@ export class OAuthController {
   @Public()
   @Throttle(CREDENTIALS_LIMIT)
   @Get('callback')
+  @ApiOperation({ summary: 'Where the provider sends the browser back to' })
+  @ApiFoundResponse({
+    description: 'Redirects to the web app. Sets the session cookies on success',
+  })
+  @ApiNotFoundResponse({ description: 'The provider is not turned on' })
   async callback(
     @Provider() provider: string,
-    @Query(new ZodValidationPipe(callbackQuerySchema)) query: CallbackQuery,
+    @Query(validated(callbackQuerySchema)) query: CallbackQuery,
     @Client() client: ClientInfo,
     @Req() request: Request,
     @Res() response: Response,
@@ -87,7 +104,10 @@ export class OAuthController {
   }
 
   @Delete()
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Unlink a login provider from the logged-in user' })
+  @Answer(HttpStatus.NO_CONTENT, 'The provider is unlinked')
+  @ApiNotFoundResponse({ description: 'The provider is not linked' })
+  @ApiConflictResponse({ description: 'It is the only way to log in' })
   unlink(
     @Provider() provider: string,
     @CurrentSession() session: Session,

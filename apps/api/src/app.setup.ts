@@ -5,10 +5,12 @@ import helmet from 'helmet';
 import { CSRF_HEADER } from './auth/csrf.guard.js';
 import { API_PREFIX } from './common/api-prefix.js';
 import { APP_CONFIG, type AppConfig } from './config/config.js';
+import { setupApiDocs } from './docs/api-docs.js';
 
 /**
  * The API only answers with JSON and redirects, so a browser that opens an answer directly may
- * not load, run or frame anything. The pages of the web app need their own, wider policy.
+ * not load, run or frame anything. The API docs have their own policy, and the pages of the web app
+ * need one too.
  */
 const securityHeaders = helmet({
   contentSecurityPolicy: {
@@ -41,5 +43,6 @@ export function setupApp(app: INestApplication): void {
     allowedHeaders: ['Content-Type', CSRF_HEADER],
   });
   app.use(cookieParser());
+  if (config.API_DOCS_ENABLED) setupApiDocs(app);
   app.enableShutdownHooks();
 }

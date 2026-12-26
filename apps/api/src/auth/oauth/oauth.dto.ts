@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-export const providerSchema = z.string().regex(/^[a-z0-9-]{1,50}$/);
+export const providerSchema = z
+  .string()
+  .regex(/^[a-z0-9-]{1,50}$/)
+  .meta({ example: 'google' });
 
 /** Nothing can be passed along, in particular no address to return to after the login. */
 export const startQuerySchema = z.strictObject({});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from '../common/id.dto.js';
 import { PERMISSIONS } from './permissions.js';
 
 const permissions = z
@@ -19,9 +20,10 @@ export type CreateRoleDto = z.infer<typeof createRoleSchema>;
 export const setPermissionsSchema = z.strictObject({ permissions });
 export type SetPermissionsDto = z.infer<typeof setPermissionsSchema>;
 
-export interface RoleResponse {
-  id: string;
-  name: string;
-  description: string | null;
-  permissions: readonly string[];
-}
+export const roleResponseSchema = z.strictObject({
+  id: idSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  permissions: z.array(z.string()).readonly(),
+});
+export type RoleResponse = z.infer<typeof roleResponseSchema>;

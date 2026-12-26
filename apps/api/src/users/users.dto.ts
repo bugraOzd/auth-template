@@ -17,13 +17,15 @@ export const setRolesSchema = z.strictObject({
 });
 export type SetRolesDto = z.infer<typeof setRolesSchema>;
 
-export interface UserDetailsResponse {
-  id: string;
-  email: string;
-  displayName: string;
-  emailVerified: boolean;
-  isActive: boolean;
-  createdAt: Date;
-  /** Assigned roles, without the default role that every user has. */
-  roles: { id: string; name: string }[];
-}
+export const userDetailsResponseSchema = z.strictObject({
+  id: idSchema,
+  email: z.string(),
+  displayName: z.string(),
+  emailVerified: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.iso.datetime(),
+  roles: z.array(z.strictObject({ id: idSchema, name: z.string() })).meta({
+    description: 'Assigned roles, without the default role that every user has',
+  }),
+});
+export type UserDetailsResponse = z.infer<typeof userDetailsResponseSchema>;

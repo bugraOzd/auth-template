@@ -62,15 +62,16 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 
 ### Information disclosure
 
-| Threat                         | Defense                                                                                             | Tested in                                                          | What remains                                                                                                               |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Finding out who has an account | Same answers. Login and registration hash either way, and mails are sent after the response         | `auth`, `password`, `email-verification`                           | Response times are not measured. With `REQUIRE_EMAIL_VERIFICATION=false`, a free address is recognizable                   |
-| Reading a copy of the database | Passwords as argon2id, tokens only as hashes                                                        | `auth`, `session`, `password`                                      | Emails, names and IPs are not encrypted                                                                                    |
-| Secrets or emails in logs      | Code logs error codes, not messages. A logger masks what looks like a secret or an email            | `src/common/redact.spec.ts`, `protection`, `password`, `oauth`     | Patterns do not catch everything, for example names. An exception that crashes the process is printed by Node.js, unmasked |
-| Details in error answers       | Unexpected errors answer "Internal server error"                                                    | `protection`                                                       |                                                                                                                            |
-| Copies in caches               | `Cache-Control: no-store` on every answer                                                           | `protection`                                                       |                                                                                                                            |
-| Tokens in URLs                 | Mail links carry the token after `#`, which is not sent to servers                                  | `email-verification`                                               | The provider's one-time `code` and `state` are in the callback URL, as OAuth requires                                      |
-| Reading traffic                | Secure cookies and an https web origin are mandatory in production, HSTS header, mail only with TLS | `src/config/config.spec.ts`, `src/mail/smtp-mail.provider.spec.ts` | TLS itself is up to the deployment. TLS to the database is not checked                                                     |
+| Threat                                | Defense                                                                                             | Tested in                                                          | What remains                                                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Finding out who has an account        | Same answers. Login and registration hash either way, and mails are sent after the response         | `auth`, `password`, `email-verification`                           | Response times are not measured. With `REQUIRE_EMAIL_VERIFICATION=false`, a free address is recognizable                   |
+| Reading a copy of the database        | Passwords as argon2id, tokens only as hashes                                                        | `auth`, `session`, `password`                                      | Emails, names and IPs are not encrypted                                                                                    |
+| Secrets or emails in logs             | Code logs error codes, not messages. A logger masks what looks like a secret or an email            | `src/common/redact.spec.ts`, `protection`, `password`, `oauth`     | Patterns do not catch everything, for example names. An exception that crashes the process is printed by Node.js, unmasked |
+| Details in error answers              | Unexpected errors answer "Internal server error"                                                    | `protection`                                                       |                                                                                                                            |
+| Copies in caches                      | `Cache-Control: no-store` on every answer                                                           | `protection`                                                       |                                                                                                                            |
+| Tokens in URLs                        | Mail links carry the token after `#`, which is not sent to servers                                  | `email-verification`                                               | The provider's one-time `code` and `state` are in the callback URL, as OAuth requires                                      |
+| Reading traffic                       | Secure cookies and an https web origin are mandatory in production, HSTS header, mail only with TLS | `src/config/config.spec.ts`, `src/mail/smtp-mail.provider.spec.ts` | TLS itself is up to the deployment. TLS to the database is not checked                                                     |
+| Learning the routes from the API docs | Off in production by default. When they are on, they need no login                                  | `api-docs`, `src/config/config.spec.ts`                            | The code of the template is public, so hiding the docs does not protect a route. The guards do                             |
 
 ### Denial of service
 
@@ -142,7 +143,7 @@ Ways to log in: password, Google and GitHub. All of them refuse an inactive user
 
 ## Response headers
 
-Every answer of the API has these, also errors:
+Every answer of the API has these, also errors. Only the API docs differ, see below:
 
 | Header                                                                                 | Value                                                                              | Why                                                                                         |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -151,6 +152,8 @@ Every answer of the API has these, also errors:
 | `Cache-Control`                                                                        | `no-store`                                                                         | Answers contain personal data                                                               |
 | `Strict-Transport-Security`                                                            | One year, with subdomains                                                          | Browsers use https only. **Applies to all subdomains of the API's host.** Ignored over http |
 | `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Resource-Policy` and others | helmet defaults                                                                    |                                                                                             |
+
+The API docs at `/api/docs` have a wider `Content-Security-Policy`, because they are a page: scripts, styles, images and requests from the API itself, plus inline styles and `data:` images. Inline scripts stay blocked (`api-docs`).
 
 The pages of the web app need their own headers. The server for them is part of phase 7.
 
@@ -185,7 +188,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 1.3.1 HTML input                          | n/a         | None accepted                                                                                                                                                      |
 | 1.3.2 No `eval`                           | Met         |                                                                                                                                                                    |
 | 1.5.1 XML parsers                         | n/a         | None                                                                                                                                                               |
-| 2.1.1 Documented input rules              | Partial     | The schemas are in the code. README names the fields, but not every rule                                                                                           |
+| 2.1.1 Documented input rules              | Partial     | The API docs show the rules from the schemas (`api-docs`), but not all of them, for example the check for an email address                                         |
 | 2.2.1 Input validation                    | Met         | Strict schemas (`auth`, `admin`)                                                                                                                                   |
 | 2.2.2 Validation on the server            | Met         |                                                                                                                                                                    |
 | 2.3.1 Steps in order                      | Met         | Verification before login, links work once (`email-verification`, `password`)                                                                                      |

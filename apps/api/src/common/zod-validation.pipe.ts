@@ -1,7 +1,7 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 import type { z } from 'zod';
 
-/** Validates a request body. Use it with `z.strictObject`, which rejects unknown fields. */
+/** Validates with a schema. Applied with `validated()`, see below. */
 export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
   constructor(private readonly schema: z.ZodType<T>) {}
 
@@ -15,3 +15,12 @@ export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
     throw new BadRequestException(message);
   }
 }
+
+/**
+ * For `@Body()`, `@Query()` and `@Param()`: validates the value, and shows the same schema in the
+ * API docs. Use it with `z.strictObject`, which rejects unknown fields.
+ */
+export const validated = <T>(schema: z.ZodType<T>) => ({
+  schema,
+  pipes: [new ZodValidationPipe(schema)],
+});
