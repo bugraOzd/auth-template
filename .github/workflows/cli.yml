@@ -16,12 +16,13 @@ jobs:
   # Creates a project for each combination and runs the project's own checks. The kind of mail
   # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
   project:
-    name: ${{ matrix.providers }} ${{ matrix.admin-ui }}
+    name: ${{ matrix.web }} ${{ matrix.providers }} ${{ matrix.admin-ui }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        web: [angular, react]
         providers: ['google,github', google, github, none]
         admin-ui: [--admin-ui, --no-admin-ui]
     services:
@@ -65,7 +66,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: >-
           npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app
-          --yes --providers ${{ matrix.providers }} ${{ matrix.admin-ui }}
+          --yes --web ${{ matrix.web }} --providers ${{ matrix.providers }} ${{ matrix.admin-ui }}
       - name: Check that .env cannot be committed
         working-directory: ${{ runner.temp }}/my-app
         run: |
@@ -90,7 +91,7 @@ jobs:
           pnpm test
           pnpm test:e2e
           pnpm build
-          pnpm --filter ./apps/web exec playwright install chromium
+          pnpm --filter ./e2e exec playwright install chromium
           pnpm test:browser
 
   start:
@@ -105,7 +106,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app \
-            --yes --no-install --providers none --no-admin-ui
+            --yes --no-install --web react --providers none --no-admin-ui
           cd my-app
           docker compose up --build --wait --wait-timeout 300
           curl --fail --silent --show-error http://localhost:4200/api/health

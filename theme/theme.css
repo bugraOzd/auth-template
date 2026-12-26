@@ -1,6 +1,7 @@
 /*
  * The look of the web app. The first color is for light mode, the second one for dark mode.
- * docs/theming.md says how to change it, and e2e/theme.spec.ts checks that text stays readable.
+ * docs/theming.md says how to change it, and e2e/tests/theme.spec.ts checks that text stays
+ * readable.
  */
 :root {
   color-scheme: light dark;

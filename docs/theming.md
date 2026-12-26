@@ -2,13 +2,21 @@
 
 The name, logo, colors and fonts of the web app are each set in one place:
 
-| What                      | Where                                  |
-| ------------------------- | -------------------------------------- |
-| Name                      | `<title>` in `apps/web/src/index.html` |
-| Logo and browser tab icon | `apps/web/src/theme/logo.svg`          |
-| Colors and fonts          | `apps/web/src/theme/theme.css`         |
+| What                      | Where                                        |
+| ------------------------- | -------------------------------------------- |
+| Name                      | `<title>` in the `index.html` of the web app |
+| Logo and browser tab icon | `theme/logo.svg`                             |
+| Colors and fonts          | `theme/theme.css`                            |
 
-`apps/web/src/styles.css` has the layout. It takes its colors and fonts from `theme.css`.
+The other stylesheets have the layout. They take their colors and fonts from `theme.css`.
+
+### Angular
+
+`index.html` and the stylesheet `styles.css` are in `apps/web/src`.
+
+### React
+
+`index.html` is in `apps/web-react`. `src/app.css` has the styles of the header, the footer and your own pages, `src/auth/auth.css` those of the pages for accounts.
 
 ## Name
 
@@ -16,7 +24,15 @@ The header, the page titles and the browser tab show the `<title>` of `index.htm
 
 ## Logo
 
-Replace `logo.svg`. The same file is used in light and dark mode, so it has to be visible on both backgrounds. For another format, also change the file name in `index.html`, `apps/web/src/app/app.ts` and the `assets` in `apps/web/angular.json`.
+Replace `logo.svg`. The same file is used in light and dark mode, so it has to be visible on both backgrounds. For another format, also change the file name where it is used:
+
+### Angular
+
+`index.html`, `app/app.ts` and the `assets` in `apps/web/angular.json`.
+
+### React
+
+`index.html`, `src/app.tsx` and the list in `apps/web-react/vite.config.ts`.
 
 ## Colors
 
@@ -45,10 +61,18 @@ Then set `--font: 'My Font', system-ui, sans-serif;`. Headings and the name in t
 
 ## Light and dark mode
 
-The app follows the device. Users can choose light or dark in the footer. The browser remembers this in its local storage, under `color-scheme`. `theme/color-scheme.js` applies the choice before the page is drawn, so that it does not appear in the wrong colors first.
+The app follows the device. Users can choose light or dark in the footer. The browser remembers this in its local storage, under `color-scheme`. `color-scheme.js` of the theme applies the choice before the page is drawn, so that it does not appear in the wrong colors first.
 
-To offer only one mode, set `color-scheme: light;` or `color-scheme: dark;` in the first rule of `theme.css`. Then remove the two rules for `data-color-scheme`, the `<footer>` in `app.ts` with its import, `color-scheme-setting.ts`, `color-scheme.js` with its lines in `index.html` and `angular.json`, and the tests for the choice in `e2e/theme.spec.ts`.
+To offer only one mode, set `color-scheme: light;` or `color-scheme: dark;` in the first rule of `theme.css`. Then remove the two rules for `data-color-scheme`, `color-scheme.js` with its line in `index.html`, the tests for the choice in `e2e/tests/theme.spec.ts`, and these:
+
+### Angular
+
+The `<footer>` in `app.ts` with its import, `color-scheme-setting.ts`, and the file name in `angular.json`.
+
+### React
+
+The `<footer>` in `app.tsx` with its import, `color-scheme-setting.tsx`, and the file name in `vite.config.ts`.
 
 ## With another framework
 
-Nothing in `theme/` depends on Angular. Another web app can use the folder as it is, if it loads `theme.css` and `color-scheme.js` and uses the same variables.
+Nothing in `theme/` depends on a framework. Another web app can use the folder as it is, if it loads `theme.css` and `color-scheme.js` and uses the same variables.

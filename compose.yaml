@@ -88,6 +88,8 @@ services:
     build:
       context: .
       target: web
+      args:
+        WEB_APP: ${WEB_APP:-web}
     environment:
       API_PROXY_TARGET: http://api:3000
     ports:
@@ -104,8 +106,11 @@ services:
     develop:
       watch:
         - action: sync
-          path: apps/web/src
-          target: /repo/apps/web/src
+          path: apps/${WEB_APP:-web}/src
+          target: /repo/apps/${WEB_APP:-web}/src
+        - action: sync
+          path: theme
+          target: /repo/theme
         - action: rebuild
           path: pnpm-lock.yaml
 

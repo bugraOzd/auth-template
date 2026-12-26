@@ -1,8 +1,10 @@
 import { createEnv } from './env-file.ts';
 import { keepProviders, removeAdminUi, useMailServer } from './features.ts';
 import type { Options } from './options.ts';
+import { pruneLockfile } from './lockfile.ts';
 import { type Files, Project } from './project.ts';
 import { createReadme } from './readme.ts';
+import { keepWebApp } from './web-app.ts';
 
 const OPEN_QUESTIONS_URL =
   'https://github.com/bugraOzd/auth-template/blob/main/docs/OPEN_QUESTIONS.md';
@@ -11,16 +13,18 @@ const OPEN_QUESTIONS_URL =
 export function generate(template: Files, options: Options): Files {
   const project = new Project(template);
 
+  keepWebApp(project, options.web);
   if (options.smtp) useMailServer(project, options.smtp);
-  if (!options.adminUi) removeAdminUi(project);
-  keepProviders(project, options.providers);
+  if (!options.adminUi) removeAdminUi(project, options.web);
+  keepProviders(project, options.providers, options.web);
+  pruneLockfile(project);
 
   // The license asks to keep its text and copyright line. It says nothing about the code that is
   // added later, so the packages of the project do not claim a license.
   const license = project.read('LICENSE');
   project.remove('LICENSE');
-  for (const path of ['package.json', 'apps/api/package.json', 'apps/web/package.json']) {
-    project.removeLines(path, '"license": "MIT"', 1);
+  for (const path of ['', 'apps/api/', 'apps/web/', 'e2e/', 'theme/']) {
+    project.removeLines(`${path}package.json`, '"license": "MIT"', 1);
   }
   project.replace('docs/SECURITY.md', reportingOf(project), 'There is no reporting process yet.');
 

@@ -38,6 +38,8 @@ services:
     build:
       context: .
       target: web-production
+      args:
+        WEB_APP: ${WEB_APP:-web}
     ports:
       - 127.0.0.1:${WEB_PORT:-8080}:8080
     restart: unless-stopped

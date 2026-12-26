@@ -1,0 +1,113 @@
+import { removeLockedDependency, removeLockedImporter, renameLockedImporter } from './lockfile.ts';
+import type { WebApp } from './options.ts';
+import type { Project } from './project.ts';
+
+/** Keeps one of the two web apps, always in `apps/web`, so that the project has no choice left. */
+export function keepWebApp(project: Project, web: WebApp): void {
+  // Before the folder of the React app gets its new name.
+  removeChoice(project);
+  if (web === 'react') keepReact(project);
+  else keepAngular(project);
+  keepInstructions(project, web);
+}
+
+function keepAngular(project: Project): void {
+  project.remove('apps/web-react/');
+  removeLockedImporter(project, 'apps/web-react');
+  removeRootDependency(project, 'eslint-plugin-react-hooks');
+  project.removeLines('eslint.config.js', 'import reactHooks', 1);
+  project.cut('eslint.config.js', "  {\n    files: ['apps/web-react/", '  prettier,\n');
+
+  // It is about a stylesheet that only the React app has.
+  project.remove('e2e/tests/auth-styles.spec.ts');
+}
+
+function keepReact(project: Project): void {
+  project.remove('apps/web/');
+  removeLockedImporter(project, 'apps/web');
+  removeRootDependency(project, 'angular-eslint');
+  project.removeLines('eslint.config.js', 'import angular', 1);
+  project.cut(
+    'eslint.config.js',
+    "  {\n    files: ['apps/web/src/**/*.ts'],",
+    "  {\n    files: ['apps/web-react/",
+  );
+  project.replace('eslint.config.js', "'**/.angular/', ", '');
+  for (const path of ['.gitignore', '.dockerignore', '.prettierignore']) {
+    project.removeLines(path, '.angular', 1);
+  }
+  // Only packages of Angular use these.
+  for (const name of ['lmdb', 'msgpackr-extract']) {
+    project.removeLines('pnpm-workspace.yaml', name, 1);
+  }
+
+  const styles = 'e2e/tests/auth-styles.spec.ts';
+  project.removeLines(styles, "from '../playwright.config'", 1);
+  project.removeLines(styles, 'test.skip(', 1);
+  project.replace(styles, '{ existsSync, readFileSync }', '{ readFileSync }');
+  project.replace(
+    styles,
+    '`../../apps/${WEB_APP}/src/auth/auth.css`',
+    "'../../apps/web/src/auth/auth.css'",
+  );
+
+  project.rename('apps/web-react/', 'apps/web/');
+  renameLockedImporter(project, 'apps/web-react', 'apps/web');
+  project.replaceEverywhere('web-react', 'web');
+}
+
+function removeRootDependency(project: Project, name: string): void {
+  project.removeLines('package.json', `"${name}"`, 1);
+  removeLockedDependency(project, '.', name);
+}
+
+/** Removes the variable WEB_APP, which chooses the web app in the template. */
+function removeChoice(project: Project): void {
+  project.removeLines('Dockerfile', '# The folder in apps/ of the web app to use', 1);
+  project.removeLines('Dockerfile', 'ARG WEB_APP', 1);
+  project.replaceAll('Dockerfile', '${WEB_APP}', 'web');
+
+  for (const path of ['compose.yaml', 'compose.production.yaml']) {
+    project.replace(path, '      args:\n        WEB_APP: ${WEB_APP:-web}\n', '');
+  }
+  project.replaceAll('compose.yaml', '${WEB_APP:-web}', 'web');
+
+  const ci = '.github/workflows/ci.yml';
+  project.replace(
+    ci,
+    '      - run: pnpm test:browser\n        env:\n          WEB_APP: web-react\n',
+    '',
+  );
+  project.replace(
+    ci,
+    `          for app in web web-react; do
+            docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
+            WEB_APP="$app" pnpm test:browser
+          done
+`,
+    `          docker build --target web-production --tag web-production .
+          pnpm test:browser
+`,
+  );
+
+  const config = 'e2e/playwright.config.ts';
+  project.cut(config, '/** The folder of the web app', '/**\n * Set to an image');
+  project.replace(config, '${WEB_APP}', 'web');
+}
+
+/**
+ * The guides and instructions have parts for one framework, under `### Angular` or `### React`.
+ * Keeps those for the chosen one, without the heading.
+ */
+function keepInstructions(project: Project, web: WebApp): void {
+  const [kept, removed] = web === 'react' ? ['React', 'Angular'] : ['Angular', 'React'];
+  for (const path of [...project.files.keys()].filter((name) => name.endsWith('.md'))) {
+    const text = project.read(path);
+    if (!text.includes(`\n### ${kept}\n`)) continue;
+    const parts = text
+      .split(/^(?=#{2,3} )/m)
+      .filter((part) => !part.startsWith(`### ${removed}\n`))
+      .map((part) => (part.startsWith(`### ${kept}\n`) ? part.replace(/^.*\n\n/, '') : part));
+    project.write(path, `${parts.join('').trimEnd()}\n`);
+  }
+}

@@ -17,16 +17,17 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "outputPath": { "base": "dist", "browser": "" },
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
                 "glob": "{logo.svg,color-scheme.js}",
-                "input": "src/theme",
+                "input": "node_modules/@auth-template/theme",
                 "output": "theme"
               }
             ],
-            "styles": ["src/theme/theme.css", "src/styles.css"]
+            "styles": ["node_modules/@auth-template/theme/theme.css", "src/styles.css"]
           },
           "configurations": {
             "production": {

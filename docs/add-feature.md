@@ -229,6 +229,10 @@ describe('notes', () => {
 
 ## 4. Add the page
 
+The page has a form and a list. What the API refuses is shown at the field. Cookies, the CSRF header and a new session after a 401 need no code here. The list shows the first 20 notes. For more, send `?page=2`.
+
+### Angular
+
 In `apps/web/src/app/api/models.ts`:
 
 ```ts
@@ -292,8 +296,6 @@ export class Notes {
 }
 ```
 
-`apiForm()` shows at the field what the API refuses. Cookies, the CSRF header and a new session after a 401 need no code here. The list shows the first 20 notes. For more, send `?page=2`.
-
 In `apps/web/src/app/app.routes.ts`, before `forbidden`:
 
 ```ts
@@ -306,3 +308,62 @@ In `apps/web/src/app/app.routes.ts`, before `forbidden`:
 ```
 
 Then add a link to it, for example in `apps/web/src/app/home/home.ts`.
+
+### React
+
+`apps/web-react/src/notes.tsx`:
+
+```tsx
+import { api, errorMessage, Form, Page, required, TextField, useApi, useApiForm } from './auth';
+
+interface Note {
+  id: string;
+  text: string;
+}
+
+export function Notes() {
+  const notes = useApi<{ items: Note[] }>('/api/notes');
+  const form = useApiForm({
+    initial: { text: '' },
+    rules: { text: required('Write something.') },
+    save: async (values, reset) => {
+      await api.post('/api/notes', values);
+      reset();
+      notes.reload();
+    },
+  });
+  return (
+    <Page title="Notes">
+      <Form form={form} submit="Save">
+        <TextField label="New note" field={form.field('text')} />
+      </Form>
+      {notes.error !== undefined && (
+        <p className="error" role="alert">
+          {errorMessage(notes.error)}
+        </p>
+      )}
+      <ul>
+        {notes.data?.items.map((note) => (
+          <li key={note.id}>{note.text}</li>
+        ))}
+        {notes.data?.items.length === 0 && <li>No notes yet.</li>}
+      </ul>
+    </Page>
+  );
+}
+```
+
+In `apps/web-react/src/app.tsx`, add it to `routes`:
+
+```tsx
+{
+  path: '/notes',
+  element: (
+    <RequireLogin>
+      <Notes />
+    </RequireLogin>
+  ),
+},
+```
+
+Then add a link to it, for example in `apps/web-react/src/home.tsx`.

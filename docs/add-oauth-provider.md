@@ -110,7 +110,7 @@ export const oauthProviders: OAuthProviderConfig[] = [/* … */ gitlab];
 
 The routes, cookies, account linking and audit events now work for it. No other code of the API changes.
 
-For the label of the button, add the name to `LABELS` in `apps/web/src/app/auth/providers.ts`. Without it, the button says "Continue with gitlab".
+For the label of the button, add the name to `LABELS` in `providers.ts` of the web app. Without it, the button says "Continue with gitlab".
 
 ## 4. Test it
 

@@ -1,0 +1,7 @@
+{
+  "name": "@auth-template/theme",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module"
+}

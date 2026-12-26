@@ -1,5 +1,5 @@
-import { removeLockedPackage } from './lockfile.ts';
-import { type Provider, PROVIDERS, type SmtpServer } from './options.ts';
+import { removeLockedDependency } from './lockfile.ts';
+import { type Provider, PROVIDERS, type SmtpServer, type WebApp } from './options.ts';
 import type { Project } from './project.ts';
 
 interface ProviderDetails {
@@ -28,7 +28,7 @@ const SOCIAL_LOGIN_COMMENT = '# Social login. Leave a provider empty to keep it 
  * Removes the login providers that were not chosen. What all providers share stays, also when none
  * is left: without a provider its routes answer 404, and docs/add-oauth-provider.md builds on it.
  */
-export function keepProviders(project: Project, chosen: readonly Provider[]): void {
+export function keepProviders(project: Project, chosen: readonly Provider[], web: WebApp): void {
   const removed = PROVIDERS.filter((provider) => !chosen.includes(provider));
   if (removed.length === 0) return;
 
@@ -40,13 +40,13 @@ export function keepProviders(project: Project, chosen: readonly Provider[]): vo
     project.removeLines('apps/api/test/support/real-providers.ts', `/${provider}.stand-in`, 1);
     project.removeLines('apps/api/src/config/config.ts', env, 4);
     project.removeLines('.env.example', env, 2);
-    project.removeLines('apps/web/e2e/start-api.mjs', env, 2);
-    project.removeLines('apps/web/e2e/session.spec.ts', `Continue with ${label}`, 1);
+    project.removeLines('e2e/start-api.mjs', env, 2);
+    project.removeLines('e2e/tests/session.spec.ts', `Continue with ${label}`, 1);
     project.removeLines('README.md', `\`${env}ID\``, 1);
     project.removeLines('README.md', `- **${label}:**`, 1);
     for (const name of packages) {
       project.removeLines('apps/api/package.json', `"${name}"`, 1);
-      removeLockedPackage(project, name);
+      removeLockedDependency(project, 'apps/api', name);
     }
   }
 
@@ -65,13 +65,13 @@ export function keepProviders(project: Project, chosen: readonly Provider[]): vo
   );
   const label = (name: Provider) => `${name}: '${DETAILS[name].label}'`;
   project.replace(
-    'apps/web/src/app/auth/providers.ts',
+    web === 'react' ? 'apps/web/src/auth/pages/providers.ts' : 'apps/web/src/app/auth/providers.ts',
     `{ ${all(label)} }`,
     chosen.length > 0 ? `{ ${kept(label)} }` : '{}',
   );
 
   if (chosen.length === 0) {
-    project.removeLines('apps/web/e2e/start-api.mjs', '// Shows the buttons.', 1);
+    project.removeLines('e2e/start-api.mjs', '// Shows the buttons.', 1);
     project.replace('.env.example', `${SOCIAL_LOGIN_COMMENT}\n\n`, '');
     project.replace(
       'README.md',
@@ -82,9 +82,21 @@ export function keepProviders(project: Project, chosen: readonly Provider[]): vo
 }
 
 /** Removes the pages for users, roles and the audit log. The API keeps their routes. */
-export function removeAdminUi(project: Project): void {
-  project.remove('apps/web/src/app/admin/');
-  project.remove('apps/web/e2e/admin.spec.ts');
+export function removeAdminUi(project: Project, web: WebApp): void {
+  project.remove('e2e/tests/admin.spec.ts');
+  if (web === 'react') removeReactAdminUi(project);
+  else removeAngularAdminUi(project);
+
+  project.replace(
+    'docs/add-permission.md',
+    'use the page "Roles" in the web app or `PUT /api/roles/:id/permissions`',
+    'use `PUT /api/roles/:id/permissions`',
+  );
+}
+
+function removeAngularAdminUi(project: Project): void {
+  const app = 'apps/web/src/app';
+  project.remove(`${app}/admin/`);
   // Only those pages use these.
   for (const path of [
     'forms/checkbox-group.ts',
@@ -94,32 +106,69 @@ export function removeAdminUi(project: Project): void {
     'ui/pager.ts',
     'ui/pager.spec.ts',
   ]) {
-    project.remove(`apps/web/src/app/${path}`);
+    project.remove(`${app}/${path}`);
   }
 
-  const routes = 'apps/web/src/app/app.routes.ts';
+  const routes = `${app}/app.routes.ts`;
   project.cut(routes, "  {\n    path: 'admin/users',", "  { path: 'forbidden',");
   project.replace(routes, 'authGuard, guestGuard, requirePermission }', 'authGuard, guestGuard }');
 
-  const app = 'apps/web/src/app/app.ts';
+  const frame = `${app}/app.ts`;
   project.cut(
-    app,
+    frame,
     '            <a\n              *appHasPermission="\'users:read\'"',
     '            <button type="button" class="secondary" (click)="logout()"',
   );
-  project.removeLines(app, 'import { HasPermission }', 1);
-  project.replace(app, 'imports: [HasPermission, ', 'imports: [');
+  project.removeLines(frame, 'import { HasPermission }', 1);
+  project.replace(frame, 'imports: [HasPermission, ', 'imports: [');
 
-  const models = 'apps/web/src/app/api/models.ts';
-  project.write(models, `${project.read(models)}<end>`);
-  project.cut(models, '\nexport interface UserDetails', '<end>');
-  project.replace(models, '<end>', '');
+  removeAdminModels(project, `${app}/api/models.ts`);
+}
 
+function removeReactAdminUi(project: Project): void {
+  const auth = 'apps/web/src/auth';
+  project.remove(`${auth}/admin/`);
+  // Only those pages use these.
+  for (const path of [
+    'forms/checkbox-group.tsx',
+    'ui/dialog.tsx',
+    'ui/format-date.ts',
+    'ui/load-state.tsx',
+    'ui/page-number.ts',
+    'ui/pager.tsx',
+    'ui/pager.spec.ts',
+  ]) {
+    project.remove(`${auth}/${path}`);
+  }
+
+  const routes = `${auth}/routes.tsx`;
+  project.removeLines(routes, "from './admin/", 3);
+  project.cut(routes, "  {\n    path: '/admin/users',", '];\n');
   project.replace(
-    'docs/add-permission.md',
-    'use the page "Roles" in the web app or `PUT /api/roles/:id/permissions`',
-    'use `PUT /api/roles/:id/permissions`',
+    routes,
+    'GuestOnly, RequireLogin, RequirePermission }',
+    'GuestOnly, RequireLogin }',
   );
+
+  const frame = 'apps/web/src/app.tsx';
+  project.cut(
+    frame,
+    '            <HasPermission permission="users:read">',
+    '            <button type="button" onClick={() => void logout()}>',
+  );
+  project.removeLines(frame, '  HasPermission,', 1);
+
+  const guards = `${auth}/session/guards.spec.tsx`;
+  project.cut(guards, "describe('admin pages'", "describe('safeReturnUrl'");
+  project.removeLines(guards, 'import type { Permission }', 1);
+
+  removeAdminModels(project, `${auth}/api/models.ts`);
+}
+
+function removeAdminModels(project: Project, path: string): void {
+  project.write(path, `${project.read(path)}<end>`);
+  project.cut(path, '\nexport interface UserDetails', '<end>');
+  project.replace(path, '<end>', '');
 }
 
 /** Lets the API of the local environment use the mail server from .env instead of Mailpit. */

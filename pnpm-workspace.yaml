@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  - e2e
+  - theme
   - packages/*
 
 # Install scripts stay blocked. These packages ship prebuilt binaries and work without them.

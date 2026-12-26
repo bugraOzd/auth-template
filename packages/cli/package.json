@@ -1,7 +1,7 @@
 {
   "name": "create-auth-starter",
   "version": "0.1.0",
-  "description": "Creates a NestJS and Angular project with login, email verification, password reset, social login and roles",
+  "description": "Creates a NestJS and Angular or React project with login, email verification, password reset, social login and roles",
   "keywords": [
     "angular",
     "authentication",
@@ -9,6 +9,7 @@
     "create",
     "nestjs",
     "prisma",
+    "react",
     "template"
   ],
   "license": "MIT",
