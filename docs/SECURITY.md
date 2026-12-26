@@ -6,7 +6,7 @@ This is a self-assessment by the author. Nobody independent has reviewed or test
 
 ## Reporting a vulnerability
 
-There is no reporting process yet.
+Do not open a public issue. [Report it privately on GitHub](https://github.com/bugraOzd/auth-template/security/advisories/new), with the steps to reproduce it. One person maintains this project in their free time, so there is no promised response time, and no reward.
 
 ## What is protected
 
