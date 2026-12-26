@@ -44,6 +44,11 @@ describe('parseConfig', () => {
     });
   });
 
+  it('lowercases SEED_ADMIN_EMAIL, because emails are stored that way', () => {
+    const config = parseConfig({ ...production, SEED_ADMIN_EMAIL: 'Owner@App.test' });
+    expect(config.SEED_ADMIN_EMAIL).toBe('owner@app.test');
+  });
+
   it('applies the production checks when NODE_ENV is not set', () => {
     expect(() =>
       parseConfig({ ...production, NODE_ENV: undefined, COOKIE_SECURE: 'false' }),

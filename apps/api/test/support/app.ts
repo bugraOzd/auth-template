@@ -6,6 +6,7 @@ import { inject } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { setupApp } from '../../src/app.setup.js';
 import { OAUTH_PROVIDERS, type OAuthProviderConfig } from '../../src/auth/oauth/oauth-provider.js';
+import { SeedService } from '../../src/roles/seed.service.js';
 import { APP_CONFIG, parseConfig } from '../../src/config/config.js';
 import { MAILPIT_SMTP } from './mailpit.js';
 
@@ -21,6 +22,8 @@ interface Options {
   env?: Record<string, string>;
   /** Off by default, because the tests send more logins per minute than a client may. */
   rateLimit?: boolean;
+  /** On by default: adds the roles and permissions, like `pnpm db:seed`. */
+  seed?: boolean;
   controllers?: Type[];
   /** Stand-ins for Google and GitHub. Without them, no test can reach the real ones. */
   oauthProviders?: OAuthProviderConfig[];
@@ -30,6 +33,7 @@ interface Options {
 export async function createApp({
   env,
   rateLimit = false,
+  seed = true,
   controllers,
   oauthProviders,
 }: Options = {}): Promise<INestApplication<Server>> {
@@ -51,5 +55,6 @@ export async function createApp({
   const app = (await builder.compile()).createNestApplication<INestApplication<Server>>();
   setupApp(app);
   await app.init();
+  if (seed) await app.get(SeedService).run();
   return app;
 }

@@ -7,6 +7,9 @@ import { CsrfGuard } from './auth/csrf.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PermissionsGuard } from './roles/permissions.guard.js';
+import { RolesModule } from './roles/roles.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -14,6 +17,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     ThrottlerModule.forRoot([{ limit: 100, ttl: 60_000 }]),
     AuthModule,
+    UsersModule,
+    RolesModule,
     HealthModule,
   ],
   // Global guards run in this order.
@@ -21,6 +26,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AppModule {}

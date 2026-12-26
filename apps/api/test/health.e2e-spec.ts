@@ -9,7 +9,10 @@ describe('GET /api/health', () => {
 
   beforeAll(async () => {
     // Nothing listens on this port: the liveness check must not depend on the database.
-    app = await createApp({ env: { DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/none' } });
+    app = await createApp({
+      seed: false,
+      env: { DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/none' },
+    });
   });
 
   afterAll(async () => {

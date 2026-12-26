@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { BackgroundTasks } from '../../src/common/background-tasks.js';
+import type { Permission } from '../../src/roles/permissions.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import request, { type Response } from 'supertest';
 
@@ -28,6 +29,11 @@ export function setCookies(response: Response): Record<string, Cookie | undefine
 export interface Tokens {
   access: string;
   refresh: string;
+}
+
+export interface TestUser extends Tokens {
+  id: string;
+  email: string;
 }
 
 export function tokensOf(response: Response): Tokens {
@@ -86,6 +92,15 @@ export class ApiClient {
     return this.post('change-password', body, `access_token=${accessToken}`);
   }
 
+  /** Any route, with the session of a user if one is given. */
+  send(method: 'get' | 'post' | 'put' | 'patch', path: string, user?: Tokens, body?: object) {
+    return request(this.app.getHttpServer())
+      [method](`/api/${path}`)
+      .set('X-Requested-With', 'test')
+      .set('Cookie', user ? `access_token=${user.access}` : '')
+      .send(body);
+  }
+
   /** Registers a user and marks the email as verified without using the mail. */
   async createVerifiedUser(email = newEmail()): Promise<string> {
     await this.register(email).expect(202);
@@ -101,5 +116,30 @@ export class ApiClient {
   async signUp(): Promise<Tokens & { email: string }> {
     const email = await this.createVerifiedUser();
     return { email, ...tokensOf(await this.login(email).expect(200)) };
+  }
+
+  /** A logged-in user with these roles, given directly in the database. */
+  async signUpWithRoles(...roles: string[]): Promise<TestUser> {
+    const user = await this.signUp();
+    const { id } = await this.app.get(PrismaService).user.update({
+      where: { email: user.email },
+      data: { roles: { create: roles.map((name) => ({ role: { connect: { name } } })) } },
+    });
+    return { id, ...user };
+  }
+
+  /** Creates a role directly in the database and returns its name and ID. */
+  createRole(...permissions: Permission[]): Promise<{ id: string; name: string }> {
+    return this.app.get(PrismaService).role.create({
+      data: {
+        name: `role-${randomUUID()}`,
+        permissions: { create: permissions.map((key) => ({ permission: { connect: { key } } })) },
+      },
+    });
+  }
+
+  /** A logged-in user with a new role that has exactly these permissions. */
+  async signUpWithPermissions(...permissions: Permission[]): Promise<TestUser> {
+    return this.signUpWithRoles((await this.createRole(...permissions)).name);
   }
 }
