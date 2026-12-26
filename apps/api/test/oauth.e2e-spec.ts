@@ -154,7 +154,7 @@ describe('social login', () => {
       expect((await findUser(notLinked))?.oauthAccounts).toEqual([]);
     });
 
-    it.each(['/token', name === 'google' ? '/userinfo' : '/user/emails'])(
+    it.each(['/token', name === 'github' ? '/user/emails' : '/userinfo'])(
       'survives a broken %s endpoint',
       async (path) => {
         for (const kind of ['error', 'not-json'] as const) {
@@ -398,7 +398,10 @@ describe('social login', () => {
         const email = newEmail();
         const { access } = tokensOf(await socialLogin('google', person(email)));
         await socialLogin('github', person(email));
-        const responses = await Promise.all(PROVIDERS.map((name) => api.unlink(access, name)));
+        const responses = await Promise.all([
+          api.unlink(access, 'google'),
+          api.unlink(access, 'github'),
+        ]);
         expect(responses.map(({ status }) => status).sort()).toEqual([204, 409]);
       }
     });
