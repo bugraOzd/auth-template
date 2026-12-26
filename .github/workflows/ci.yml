@@ -9,11 +9,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # On main, each commit on its own, so that a merge does not stop the checks of the one before it.
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # A pull request runs what its changes can affect. A merge into main runs everything, unless it
+  # changes only documents. packages/cli/scripts/changed-checks.ts has the rules.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      api-tests: ${{ steps.changes.outputs.api-tests }}
+      build: ${{ steps.changes.outputs.build }}
+      browser: ${{ steps.changes.outputs.browser }}
+      image: ${{ steps.changes.outputs.image }}
+      compose: ${{ steps.changes.outputs.compose }}
+      production: ${{ steps.changes.outputs.production }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # For the changed files
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Choose the checks
+        id: changes
+        shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) mode= ;;
+            *) mode=--main ;;
+          esac
+          node packages/cli/scripts/changed-checks.ts $mode | tee -a "$GITHUB_OUTPUT"
+
   checks:
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -40,7 +75,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2 # For the changed files
       # Reads the pnpm version from package.json
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -49,33 +83,30 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm lint
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm typecheck
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm test
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm test:e2e
-      - run: pnpm build
+        if: needs.changes.outputs.api-tests == 'true'
+      - run: pnpm ${{ needs.changes.outputs.build }} run build
+        if: needs.changes.outputs.build != ''
       # Without --with-deps: the runner has the libraries, and the Ubuntu mirrors can be very slow.
       - run: pnpm --filter ./e2e exec playwright install chromium
-      # A pull request that changes only one web app skips the browser tests of the other one. On
-      # main, both run.
-      - name: Choose the web apps for the browser tests
-        id: web
-        shell: bash # Unlike the default, stops when the script in front of `tee` fails
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node packages/cli/scripts/changed-web-apps.ts | tee -a "$GITHUB_OUTPUT"
-          else
-            echo 'folders=web web-react' >> "$GITHUB_OUTPUT"
-          fi
+        if: needs.changes.outputs.browser != '' || needs.changes.outputs.image != ''
       - name: Run the browser tests
+        if: needs.changes.outputs.browser != ''
         run: |
-          for app in ${{ steps.web.outputs.folders }}; do
+          for app in ${{ needs.changes.outputs.browser }}; do
             WEB_APP="$app" pnpm test:browser
           done
       - name: Run the browser tests again, against nginx with its Content-Security-Policy
+        if: needs.changes.outputs.image != ''
         run: |
-          for app in ${{ steps.web.outputs.folders }}; do
+          for app in ${{ needs.changes.outputs.image }}; do
             docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
             WEB_APP="$app" pnpm test:browser
           done
@@ -85,6 +116,8 @@ jobs:
           API_HOST: 172.17.0.1:3100
 
   compose:
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -121,6 +154,8 @@ jobs:
         run: docker compose logs
 
   production:
+    needs: changes
+    if: needs.changes.outputs.production == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -174,3 +209,16 @@ jobs:
           test "$(login '203.0.113.2')" = 400
       - if: failure()
         run: docker compose logs
+
+  # The one check of this workflow to require for a merge. It always reports, and a job that was left
+  # out counts as passed.
+  passed:
+    name: CI passed
+    needs: [changes, checks, compose, production]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo 'All jobs passed or were not needed.'

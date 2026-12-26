@@ -1,7 +1,7 @@
 name: CLI
 
-# A pull request that changes only one web app tests the projects with that one. After the merge, main
-# tests those with the other one. If the pull request has tested both, main runs nothing.
+# A pull request runs what its changes can affect. After the merge, main runs what was left out, or
+# nothing if only documents changed. packages/cli/scripts/changed-checks.ts has the rules.
 on:
   push:
     branches: [main]
@@ -17,11 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  web:
+  changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      apps: ${{ steps.web.outputs.apps }}
+      project-files: ${{ steps.changes.outputs.project-files }}
+      projects: ${{ steps.changes.outputs.projects }}
+      start: ${{ steps.changes.outputs.start }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,28 +32,31 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - name: Choose the web apps
-        id: web
+      - name: Choose the checks
+        id: changes
         shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           case "$GITHUB_EVENT_NAME" in
-            pull_request) node packages/cli/scripts/changed-web-apps.ts ;;
-            push) node packages/cli/scripts/changed-web-apps.ts --rest ;;
-            *) echo 'apps=["angular","react"]' ;;
-          esac | tee -a "$GITHUB_OUTPUT"
+            pull_request) mode= ;;
+            push) mode=--rest ;;
+            *) mode=--all ;;
+          esac
+          node packages/cli/scripts/changed-checks.ts $mode | tee -a "$GITHUB_OUTPUT"
 
   # Creates a project for each combination and runs the project's own checks. The kind of mail
   # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
   project:
-    needs: web
-    if: needs.web.outputs.apps != '[]'
+    needs: changes
+    if: needs.changes.outputs.projects != '[]'
     name: ${{ matrix.web }} ${{ matrix.providers }} ${{ matrix.admin-ui }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        web: ${{ fromJSON(needs.web.outputs.apps) }}
+        web: ${{ fromJSON(needs.changes.outputs.projects) }}
         providers: ['google,github', google, github, none]
         admin-ui: [--admin-ui, --no-admin-ui]
     services:
@@ -123,8 +128,36 @@ jobs:
           pnpm --filter ./e2e exec playwright install chromium
           pnpm test:browser
 
+  # For changes in documents and settings, which do not need the job above.
+  files:
+    needs: changes
+    if: needs.changes.outputs.project-files == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm install --frozen-lockfile --filter . --filter ./packages/cli
+      - run: pnpm --filter ./packages/cli test
+      - run: pnpm --filter ./packages/cli build
+      - name: Check the format of the files in each project
+        run: |
+          for web in angular react; do
+            for providers in google,github google github none; do
+              for admin_ui in --admin-ui --no-admin-ui; do
+                echo "$web $providers $admin_ui"
+                project="$(mktemp --directory)/my-app"
+                node packages/cli/dist/cli.js "$project" --yes --no-install \
+                  --web "$web" --providers "$providers" "$admin_ui" > /dev/null
+                (cd "$project" && "$GITHUB_WORKSPACE/node_modules/.bin/prettier" --check .)
+              done
+            done
+          done
+
   start:
-    if: github.event_name != 'push'
+    needs: changes
+    if: needs.changes.outputs.start == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -144,3 +177,16 @@ jobs:
       - if: failure()
         working-directory: ${{ runner.temp }}/my-app
         run: docker compose logs
+
+  # The one check of this workflow to require for a merge. It always reports, and a job that was left
+  # out counts as passed.
+  passed:
+    name: CLI passed
+    needs: [changes, project, files, start]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo 'All jobs passed or were not needed.'
