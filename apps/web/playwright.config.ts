@@ -6,6 +6,13 @@ const API_PORT = 3100;
 export const WEB_ORIGIN = `http://localhost:${String(WEB_PORT)}`;
 
 /**
+ * Set to an image of the target `web-production` to test that one instead of the dev server. The
+ * container has to reach the API at API_HOST, for example 172.17.0.1:3100 on Linux or
+ * host.docker.internal:3100 with Docker Desktop.
+ */
+const image = process.env['WEB_IMAGE'];
+
+/**
  * Runs the web app against the real API, with the containers `postgres-test` and `mailpit-test`.
  * The API must be built first.
  */
@@ -26,8 +33,11 @@ export default defineConfig({
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     },
     {
-      command: `ng serve --port ${String(WEB_PORT)}`,
+      command: image
+        ? `docker run --rm --publish 127.0.0.1:${String(WEB_PORT)}:8080 --env API_HOST ${image}`
+        : `ng serve --port ${String(WEB_PORT)}`,
       url: WEB_ORIGIN,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       env: { API_PROXY_TARGET: `http://localhost:${String(API_PORT)}` },
       timeout: 120_000,
     },
