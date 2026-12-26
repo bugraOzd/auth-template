@@ -8,10 +8,11 @@ COPY package.json ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 USER node
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY --chown=node:node apps/api/package.json apps/api/
-COPY --chown=node:node apps/web/package.json apps/web/
 
-FROM base AS api
+FROM base AS api-packages
+COPY --chown=node:node apps/api/package.json apps/api/
+
+FROM api-packages AS api
 RUN pnpm install --frozen-lockfile --filter @auth-template/api
 COPY --chown=node:node apps/api apps/api
 WORKDIR /repo/apps/api
@@ -21,9 +22,14 @@ RUN pnpm run db:generate && pnpm exec prisma version
 CMD ["sh", "-c", "pnpm run db:deploy && pnpm run build && pnpm run db:seed && exec pnpm run dev"]
 
 FROM base AS web
-RUN pnpm install --frozen-lockfile --filter @auth-template/web
-COPY --chown=node:node apps/web apps/web
-WORKDIR /repo/apps/web
+# The folder in apps/ of the web app to use
+ARG WEB_APP=web
+COPY --chown=node:node apps/${WEB_APP}/package.json apps/${WEB_APP}/
+COPY --chown=node:node theme/package.json theme/
+RUN pnpm install --frozen-lockfile --filter "./apps/${WEB_APP}"
+COPY --chown=node:node theme theme
+COPY --chown=node:node apps/${WEB_APP} apps/${WEB_APP}
+WORKDIR /repo/apps/${WEB_APP}
 CMD ["pnpm", "run", "dev", "--host", "0.0.0.0"]
 
 # Runs once per deployment. Has the Prisma CLI, which the API image does not need.
@@ -31,7 +37,7 @@ FROM api AS migrate
 RUN pnpm run build
 CMD ["sh", "-c", "pnpm run db:deploy && pnpm run db:seed"]
 
-FROM base AS api-dependencies
+FROM api-packages AS api-dependencies
 RUN pnpm install --frozen-lockfile --prod --filter @auth-template/api
 
 FROM node:26-alpine AS api-production
@@ -45,12 +51,12 @@ EXPOSE 3000
 CMD ["node", "dist/main.js"]
 
 FROM web AS web-build
-RUN pnpm run build
+RUN pnpm run build && mv dist /repo/web-dist
 
 FROM nginxinc/nginx-unprivileged:1.30-alpine AS web-production
 # Provides NGINX_LOCAL_RESOLVERS to the template.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 ENV API_HOST=api:3000
-COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=web-build /repo/apps/web/dist/web/browser /usr/share/nginx/html
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=web-build /repo/web-dist /usr/share/nginx/html
 EXPOSE 8080

@@ -7,10 +7,8 @@
   "scripts": {
     "build": "ng build",
     "dev": "ng serve",
-    "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
-    "test": "ng test --watch=false",
-    "screenshots": "playwright test --config playwright.screenshots.config.ts",
-    "test:e2e": "playwright test"
+    "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "ng test --watch=false"
   },
   "dependencies": {
     "@angular/common": "22.3.4",
@@ -19,6 +17,7 @@
     "@angular/forms": "22.3.4",
     "@angular/platform-browser": "22.3.4",
     "@angular/router": "22.3.4",
+    "@auth-template/theme": "workspace:*",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
   },
@@ -26,7 +25,6 @@
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
-    "@playwright/test": "1.66.1",
     "@types/node": "^26.6.12",
     "jsdom": "31.3.0",
     "typescript": "6.0.3",

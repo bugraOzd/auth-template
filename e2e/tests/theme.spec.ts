@@ -34,7 +34,10 @@ test('applies the choice without waiting for the app', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   await colorScheme(page).selectOption('Dark');
-  await page.route(/\/main[^/]*\.js/, (route) => route.abort());
+  await page.route(
+    (url) => url.pathname !== '/theme/color-scheme.js',
+    (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()),
+  );
   await page.reload();
   await expect(colorScheme(page)).toBeHidden();
   expect(await usedScheme(page)).toBe('dark');

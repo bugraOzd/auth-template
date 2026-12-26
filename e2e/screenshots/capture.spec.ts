@@ -2,7 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { ADMIN_EMAIL, linkFor, login, MAILPIT_API, PASSWORD, resetPassword } from '../e2e/support';
+import {
+  ADMIN_EMAIL,
+  linkFor,
+  login,
+  MAILPIT_API,
+  PASSWORD,
+  resetPassword,
+} from '../tests/support';
 
 // Every person and address here is made up. The database is new for each run.
 const PEOPLE = [
@@ -17,7 +24,7 @@ const DEMO_EMAIL = 'erin@example.com';
 const mailsTo = (email: string) => encodeURIComponent(`to:"${email}"`);
 
 const image = (name: string) =>
-  fileURLToPath(new URL(`../../../docs/images/${name}`, import.meta.url));
+  fileURLToPath(new URL(`../../docs/images/${name}`, import.meta.url));
 
 /** Registers through the API, so that the pictures do not have to wait for forms. */
 async function addPerson(page: Page, displayName: string, email: string) {

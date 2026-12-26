@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath, URL } from 'node:url';
 
-const API_DIR = fileURLToPath(new URL('../../api', import.meta.url));
+const API_DIR = fileURLToPath(new URL('../apps/api', import.meta.url));
 
 const server = process.env.TEST_DATABASE_URL ?? 'postgresql://test:test@127.0.0.1:5433/postgres';
 const name = `app_browser_${randomBytes(6).toString('hex')}`;

@@ -21,7 +21,8 @@ server {
   server_tokens off;
   access_log /dev/stdout without_query;
 
-  # Component styles of Angular are inline style elements. Scripts only come from this origin.
+  # Scripts only come from this origin. Only Angular needs 'unsafe-inline', for the styles of its
+  # components.
   add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header X-Content-Type-Options nosniff always;
@@ -36,8 +37,8 @@ server {
     add_header Cache-Control no-cache always;
   }
 
-  # The build puts a hash of the content into these names.
-  location ~ "-[A-Z0-9]{8}\.(js|css)$" {
+  # The build puts a hash of the content into these names: Angular, then Vite.
+  location ~ "^/((main|styles|chunk)-[A-Za-z0-9_-]{8}\.(js|css)$|hashed/)" {
     gzip on;
     gzip_types text/css application/javascript;
     add_header Cache-Control "public, max-age=31536000, immutable";
