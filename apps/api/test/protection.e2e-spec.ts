@@ -1,7 +1,8 @@
 import type { Server } from 'node:http';
 import { Controller, Get, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { RedactingLogger } from '../src/common/redacting-logger.js';
 import { createApp, WEB_ORIGIN } from './support/app.js';
 import { ApiClient, newEmail, PASSWORD } from './support/client.js';
 
@@ -11,6 +12,11 @@ class UndecoratedController {
   @Get()
   read(): string {
     return 'reached';
+  }
+
+  @Get('broken')
+  fail(): never {
+    throw new Error('Broken for jane@example.com');
   }
 }
 
@@ -68,13 +74,40 @@ describe('request protection', () => {
     }
   });
 
-  it('sends the helmet headers and hides the framework', async () => {
-    const { headers } = await request(app.getHttpServer()).get('/api/health');
+  it.each([
+    ['an answer', 'health', 200],
+    ['a refusal', 'auth/me', 401],
+    ['an unknown route', 'nothing-here', 404],
+  ])('sends the security headers with %s', async (_, path, status) => {
+    const { headers } = await api.send('get', path).expect(status);
     expect(headers).toMatchObject({
+      'cache-control': 'no-store',
+      'content-security-policy':
+        "default-src 'none';base-uri 'none';form-action 'none';frame-ancestors 'none'",
+      'cross-origin-resource-policy': 'same-origin',
+      'referrer-policy': 'no-referrer',
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': expect.stringContaining("default-src 'self'") as string,
+      'x-frame-options': 'DENY',
     });
+    expect(headers['content-type']).toBe('application/json; charset=utf-8');
     expect(headers).not.toHaveProperty('x-powered-by');
+  });
+
+  it('answers an unexpected error without details and logs it without private data', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    app.useLogger(new RedactingLogger());
+    try {
+      const response = await api.send('get', 'undecorated/broken', await api.signUp());
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({ statusCode: 500, message: 'Internal server error' });
+      const output = write.mock.calls.map(([chunk]) => String(chunk)).join('');
+      expect(output).toContain('Broken for [email]');
+      expect(output).not.toContain('jane@example.com');
+    } finally {
+      write.mockRestore();
+      app.useLogger(false);
+    }
   });
 });
 
