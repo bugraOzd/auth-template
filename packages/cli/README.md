@@ -22,6 +22,10 @@ It asks for everything that no flag answers. `--yes` uses the defaults instead.
 | `--admin-email` | empty | Account that becomes the first admin |
 | `--no-install` | | Does not install the packages |
 
+## With an AI assistant
+
+`--yes` asks no questions, so an assistant can run the tool with the flags above. The project has an `AGENTS.md` with its commands, guides and security rules, and a `CLAUDE.md` that imports it for Claude Code. [The setup guide for assistants](https://github.com/bugraOzd/auth-template/blob/main/docs/ai-setup.md) covers the steps before that.
+
 ## What is left out
 
 - **A login provider:** its code, tests, settings and packages. The code that all providers share stays, also with `none`, so that you can add one later. Without a provider, its routes answer 404.
