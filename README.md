@@ -4,7 +4,7 @@ A secure-by-default authentication and authorization template. Set your database
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 9 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 10 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -89,6 +89,7 @@ Every start of the API container applies new migrations and runs the seed. Both 
 
 ### Guides
 
+- [Add a feature](docs/add-feature.md), with a table, protected routes, tests and a page
 - [Add a permission](docs/add-permission.md)
 - [Add a login provider](docs/add-oauth-provider.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
@@ -105,6 +106,14 @@ node packages/cli/dist/cli.js ../my-app
 ```
 
 It asks for the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
+
+### With an AI assistant
+
+Give an AI coding assistant this task, with the path or address of your clone:
+
+> Read docs/ai-setup.md in `<this repository>` and create a project from it. Ask me the questions listed there first.
+
+[That guide](docs/ai-setup.md) covers new projects only. Adding the login to an existing application is not supported. The created project has an `AGENTS.md` with its commands, guides and security rules. Claude Code reads it through `CLAUDE.md`. The commands in both files were tried on one Mac, but no assistant has done the whole task from them yet.
 
 Do not run `npx create-auth-template`. That name on npm belongs to a project of someone else.
 

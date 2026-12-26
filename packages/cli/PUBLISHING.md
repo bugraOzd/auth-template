@@ -7,7 +7,7 @@ Needs an npm account with two-factor authentication. The name was free on 26 Dec
 3. In `packages/cli`, look at what would be published: `npm publish --dry-run`
 4. `npm publish`
 5. Try it in another directory: `npx create-auth-starter@latest my-app`
-6. In the main README, replace the build steps under "Create a project" with that command.
+6. In the main README, replace the build steps under "Create a project" with that command. Do the same in step 4 of `docs/ai-setup.md`.
 
 `npm publish` builds the package first (`prepack`).
 

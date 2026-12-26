@@ -50,11 +50,14 @@ The API describes its routes at http://localhost:3000/api/docs.
 
 \`pnpm dev\` starts the same services with live reload. After \`pnpm install\` and \`pnpm db:generate\` (creates the Prisma client), \`pnpm lint\`, \`pnpm typecheck\` and \`pnpm build\` work outside Docker.
 
+- [Add a feature](docs/add-feature.md)
 - [Add a permission](docs/add-permission.md)
 - [Add a login provider](docs/add-oauth-provider.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
 - [Security notes](docs/SECURITY.md)
+
+[AGENTS.md](AGENTS.md) has the instructions for AI coding assistants. Claude Code reads it through \`CLAUDE.md\`. Change it as your project grows.
 
 ## License
 

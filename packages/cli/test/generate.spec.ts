@@ -24,6 +24,7 @@ describe('the template', () => {
     expect(paths).not.toContain('CLAUDE.md');
     expect(paths).not.toContain('SPEC.md');
     expect(paths).not.toContain('CONTRIBUTING.md');
+    expect(paths).not.toContain('docs/ai-setup.md');
     expect(paths.filter((path) => /ISSUE_TEMPLATE|images|screenshots/.test(path))).toEqual([]);
     expect(paths.filter((path) => path.startsWith('packages/'))).toEqual([]);
     expect(text(template, 'pnpm-lock.yaml')).not.toContain('packages/cli');
@@ -97,6 +98,32 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
   it('does not send reports about the project to the template', () => {
     expect(filesWith(files, /security\/advisories/)).toEqual([]);
     expect(text(files, 'docs/SECURITY.md')).toContain('There is no reporting process yet.');
+  });
+
+  it('has instructions for AI assistants that fit the project', () => {
+    expect(text(files, 'CLAUDE.md')).toBe('@AGENTS.md\n');
+    const instructions = text(files, 'AGENTS.md');
+    expect(instructions).not.toMatch(/SPEC\.md|CONTRIBUTING|ai-setup|create-auth-starter/);
+
+    const { packageManager, scripts } = JSON.parse(text(files, 'package.json')) as {
+      packageManager: string;
+      scripts: Record<string, string>;
+    };
+    expect(instructions).toContain(`npx ${packageManager}`);
+    const guide = text(files, 'docs/add-feature.md');
+    const named = [...`${instructions}${guide}`.matchAll(/^(?:pnpm|.*`pnpm) ([a-z][\w:]*)/gm)];
+    expect(named.length).toBeGreaterThan(8);
+    for (const [, script = ''] of named) {
+      if (script !== 'install') expect(scripts).toHaveProperty([script]);
+    }
+
+    // The guide also names the files that it adds, so only the instructions are checked.
+    const paths = [...instructions.matchAll(/`(apps\/[^`]+)`/g)].map(([, path = '']) => path);
+    expect(paths.length).toBeGreaterThan(8);
+    for (const path of paths) {
+      const exists = [...files.keys()].some((file) => file === path || file.startsWith(`${path}/`));
+      expect(exists, path).toBe(true);
+    }
   });
 
   it('links only to files that exist', () => {

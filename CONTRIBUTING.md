@@ -35,7 +35,7 @@ CI runs the same. It also creates a project with `create-auth-starter` for each 
 
 - Add tests with the change. For a security rule, also test the attack that it prevents.
 - `create-auth-starter` edits the files of the template by their text. If one of its tests fails after your change in `apps/`, `docs/` or the root files, adjust `packages/cli/src/features.ts`.
-- Update the README and `docs/` if behavior changes. Do not claim that something is secure or fast without a test or a measurement in the repository.
+- Update the README, `AGENTS.md` and `docs/` if behavior changes. Created projects get `AGENTS.md`, so it must be true there too. Do not claim that something is secure or fast without a test or a measurement in the repository.
 - Keep dependencies few, and say in the commit why a new one is needed.
 - Write commits like `fix: refuse an expired token`, with `feat:`, `fix:`, `test:`, `docs:` or `ci:`.
 
