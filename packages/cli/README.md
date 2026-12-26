@@ -6,7 +6,9 @@ Creates a project with a NestJS API and an Angular or React app that have regist
 npx create-auth-starter my-app
 ```
 
-Needs Node.js, and Docker with Compose to run the project.
+Needs Node.js 22.22.3, 24.15 or 26 (or a later version of these lines), and Docker with Compose to run the project.
+
+Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. The tests use a stand-in for the providers.
 
 ## Options
 
