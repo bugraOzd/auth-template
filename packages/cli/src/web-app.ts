@@ -73,14 +73,25 @@ function removeChoice(project: Project): void {
   project.replaceAll('compose.yaml', '${WEB_APP:-web}', 'web');
 
   const ci = '.github/workflows/ci.yml';
-  project.replace(
+  project.removeLines(ci, 'fetch-depth: 2', 1);
+  project.cut(
     ci,
-    '      - run: pnpm test:browser\n        env:\n          WEB_APP: web-react\n',
-    '',
+    '      # A pull request that changes only one',
+    '      - name: Run the browser tests\n',
   );
   project.replace(
     ci,
-    `          for app in web web-react; do
+    `      - name: Run the browser tests
+        run: |
+          for app in \${{ steps.web.outputs.folders }}; do
+            WEB_APP="$app" pnpm test:browser
+          done
+`,
+    '      - run: pnpm test:browser\n',
+  );
+  project.replace(
+    ci,
+    `          for app in \${{ steps.web.outputs.folders }}; do
             docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
             WEB_APP="$app" pnpm test:browser
           done
