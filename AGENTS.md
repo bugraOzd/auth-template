@@ -34,6 +34,7 @@ A pnpm monorepo with registration, login, email verification, password reset, so
 | Change colors, fonts, logo, name or dark mode | [docs/theming.md](docs/theming.md)                           |
 | Limit a route to some users                   | [docs/add-permission.md](docs/add-permission.md)             |
 | Add a login provider                          | [docs/add-oauth-provider.md](docs/add-oauth-provider.md)     |
+| Change the look or text of mails, or add one  | [docs/mails.md](docs/mails.md)                               |
 | Send mails another way                        | [docs/switch-mail-provider.md](docs/switch-mail-provider.md) |
 | Put it on a server                            | [docs/deployment.md](docs/deployment.md)                     |
 | Threats, defenses and what is not covered     | [docs/SECURITY.md](docs/SECURITY.md)                         |

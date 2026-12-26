@@ -93,6 +93,7 @@ Every start of the API container applies new migrations and runs the seed. Both 
 - [Add a feature](docs/add-feature.md), with a table, protected routes, tests and a page
 - [Add a permission](docs/add-permission.md)
 - [Add a login provider](docs/add-oauth-provider.md)
+- [Change the mails](docs/mails.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
 
@@ -232,7 +233,7 @@ Verification links work for 24 hours, reset links for 30 minutes. Each works onc
 
 Links point to `/verify-email` and `/reset-password` on `WEB_ORIGIN`, with the token after `#token=`. Browsers do not send that part to servers, so it does not end up in access logs. The pages remove it from the address bar. The verification page waits for a click, because some mail scanners open every link.
 
-To deliver mail another way than SMTP, see the [guide](docs/switch-mail-provider.md).
+All mails share one design with the name, colors and logo of the web app. To change it, or to edit and add mails, see the [guide](docs/mails.md). To deliver mail another way than SMTP, see [this one](docs/switch-mail-provider.md).
 
 ## Web app
 

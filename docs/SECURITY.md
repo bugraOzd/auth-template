@@ -46,12 +46,12 @@ Do not open a public issue. [Report it privately on GitHub](https://github.com/b
 
 ### Tampering: changing data
 
-| Threat                                      | Defense                                                                                                                             | Tested in                     | What remains                                      |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------- |
-| Setting fields that are not meant to be set | Every body and query is checked against a schema that rejects unknown fields                                                        | `auth`, `admin`               |                                                   |
-| SQL injection                               | Prisma. The only raw statements take locks and pass values as parameters                                                            |                               | No test of its own                                |
-| HTML in mails                               | Values are escaped                                                                                                                  | `password`                    |                                                   |
-| A vulnerable or replaced package            | Exact versions and a lockfile, install scripts blocked, `pnpm audit` for every pull request and weekly, CI actions pinned by commit | `.github/workflows/audit.yml` | Advisories are only found once they are published |
+| Threat                                      | Defense                                                                                                                             | Tested in                                  | What remains                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Setting fields that are not meant to be set | Every body and query is checked against a schema that rejects unknown fields                                                        | `auth`, `admin`                            |                                                   |
+| SQL injection                               | Prisma. The only raw statements take locks and pass values as parameters                                                            |                                            | No test of its own                                |
+| HTML in mails                               | Values are escaped                                                                                                                  | `password`, `src/mail/render-mail.spec.ts` |                                                   |
+| A vulnerable or replaced package            | Exact versions and a lockfile, install scripts blocked, `pnpm audit` for every pull request and weekly, CI actions pinned by commit | `.github/workflows/audit.yml`              | Advisories are only found once they are published |
 
 ### Repudiation: denying an action
 

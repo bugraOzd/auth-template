@@ -12,7 +12,7 @@ The name, logo, colors and fonts of the web app are each set in one place:
 
 ## Name
 
-The header, the page titles and the browser tab show the `<title>` of `index.html`. The API docs have a title of their own, in `apps/api/src/docs/api-docs.ts`. The sender of the mails is `MAIL_FROM` in `.env`.
+The header, the page titles and the browser tab show the `<title>` of `index.html`. The API docs have a title of their own, in `apps/api/src/docs/api-docs.ts`. The mails have the name in `apps/api/src/mail/mail-theme.ts`.
 
 ## Logo
 
@@ -48,6 +48,10 @@ Then set `--font: 'My Font', system-ui, sans-serif;`. Headings and the name in t
 The app follows the device. Users can choose light or dark in the footer. The browser remembers this in its local storage, under `color-scheme`. `theme/color-scheme.js` applies the choice before the page is drawn, so that it does not appear in the wrong colors first.
 
 To offer only one mode, set `color-scheme: light;` or `color-scheme: dark;` in the first rule of `theme.css`. Then remove the two rules for `data-color-scheme`, the `<footer>` in `app.ts` with its import, `color-scheme-setting.ts`, `color-scheme.js` with its lines in `index.html` and `angular.json`, and the tests for the choice in `e2e/theme.spec.ts`.
+
+## Mails
+
+The mails have the same name, colors and logo, in files of their own. See [Change the mails](mails.md).
 
 ## With another framework
 

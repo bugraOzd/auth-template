@@ -32,7 +32,7 @@ export class SmtpMailProvider implements MailProvider {
     this.from = config.MAIL_FROM;
   }
 
-  async send({ to, subject, text, html }: MailMessage): Promise<void> {
+  async send({ to, subject, text, html, images }: MailMessage): Promise<void> {
     await this.transport.sendMail({
       from: this.from,
       // As an object, so that the address is never parsed as a list of recipients.
@@ -40,6 +40,7 @@ export class SmtpMailProvider implements MailProvider {
       subject,
       text,
       html,
+      attachments: images,
     });
   }
 }

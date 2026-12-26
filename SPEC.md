@@ -49,6 +49,8 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Password fields | One field with "show" instead of typing it twice | Allows password managers and pasting, and shows typing mistakes |
 | Look of the web app | Colors and fonts are CSS variables in `apps/web/src/theme`, next to the logo. The name is the `<title>` of `index.html`. No theme editor and no set of themes | Each is changed in one place. The folder does not depend on Angular, so another web app can use it |
 | Dark mode | Follows the device. The user can choose light or dark, which is kept in local storage and applied by a small script file before the page is drawn | The page does not appear in the wrong colors first. An inline script would need an exception in the CSP |
+| Look of the mails | One layout for all mails, with the name, colors and logo in `apps/api/src/mail`. The colors repeat those of the web theme, and a unit test fails when they differ. No template engine | Most mail programs know neither CSS variables nor `light-dark()`, and the API image does not contain the web theme. A mail is a list of texts and links, which TypeScript checks and one function escapes |
+| Logo in mails | A PNG that is part of each mail | Mail programs often block images from the web, and Gmail does not show `data:` images. Adds about 2 KB to each mail |
 | Second web app | React, next to the Angular one. A project made by the CLI gets one of them, always in `apps/web`. Both use the same API, theme and browser tests | The author wants to use the template in a React project. One set of browser tests keeps the two from drifting apart. Costs a second app to maintain |
 | React setup | Vite and React Router. No state library and no UI kit. The auth pages are one folder that does not depend on the rest of the app, and their styles apply only inside it | The folder can be moved into an existing React app without changing how that app looks |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
@@ -146,6 +148,10 @@ DoD: the same Playwright tests pass against both web apps, including keyboard na
 ### Phase 12: Instructions for AI assistants
 `AGENTS.md` with the layout, commands, guides and security rules, also in created projects. `docs/ai-setup.md` for creating a project, which says what is not supported. `docs/add-feature.md` for a table with protected routes, tests and a page.
 DoD: the steps of both guides were followed in a new project, and its own checks pass with the added feature; tests of the CLI check that the instructions name only commands, files and versions that exist in each feature combination.
+
+### Phase 13: Look and templates of the mails
+One design for all mails with the name, colors and logo of the web app, a dark variant for the mail programs that support it, templates that are a list of texts and links, a guide.
+DoD: unit tests cover the escaping, the order of the parts in both versions, that a mail loads nothing from the web, and that name and colors are those of the web app; every kind of mail was looked at in Mailpit in light and dark mode; projects made by the CLI pass their tests.
 
 ## 6. Later ideas (not committed)
 

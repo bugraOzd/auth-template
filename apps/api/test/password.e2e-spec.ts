@@ -219,7 +219,7 @@ describe('passwords', () => {
     await reset(await requestReset(email)).expect(204);
     const mail = await lastMail(email);
     expect(mail?.HTML).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; Co');
-    expect(mail?.HTML).not.toContain('<img');
+    expect(mail?.HTML).not.toContain('<img src=x');
     expect(mail?.Text).toContain(displayName);
   });
 });
