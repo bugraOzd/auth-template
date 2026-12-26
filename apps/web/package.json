@@ -7,13 +7,15 @@
   "scripts": {
     "build": "ng build",
     "dev": "ng serve",
-    "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
-    "test": "ng test --watch=false"
+    "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
+    "test": "ng test --watch=false",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@angular/common": "22.3.4",
     "@angular/compiler": "22.3.4",
     "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
     "@angular/platform-browser": "22.3.4",
     "@angular/router": "22.3.4",
     "rxjs": "7.8.2",
@@ -23,6 +25,8 @@
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
     "jsdom": "31.3.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
