@@ -20,7 +20,7 @@ The other stylesheets have the layout. They take their colors and fonts from `th
 
 ## Name
 
-The header, the page titles and the browser tab show the `<title>` of `index.html`. The API docs have a title of their own, in `apps/api/src/docs/api-docs.ts`. The sender of the mails is `MAIL_FROM` in `.env`.
+The header, the page titles and the browser tab show the `<title>` of `index.html`. The API docs have a title of their own, in `apps/api/src/docs/api-docs.ts`. The mails have the name in `apps/api/src/mail/mail-theme.ts`.
 
 ## Logo
 
@@ -72,6 +72,10 @@ The `<footer>` in `app.ts` with its import, `color-scheme-setting.ts`, and the f
 ### React
 
 The `<footer>` in `app.tsx` with its import, `color-scheme-setting.tsx`, and the file name in `vite.config.ts`.
+
+## Mails
+
+The mails have the same name, colors and logo, in files of their own. See [Change the mails](mails.md).
 
 ## With another framework
 

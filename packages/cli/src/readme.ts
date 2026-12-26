@@ -54,6 +54,7 @@ The API describes its routes at http://localhost:3000/api/docs.
 - [Change the look](docs/theming.md)
 - [Add a permission](docs/add-permission.md)
 - [Add a login provider](docs/add-oauth-provider.md)
+- [Change the mails](docs/mails.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
 - [Security notes](docs/SECURITY.md)
