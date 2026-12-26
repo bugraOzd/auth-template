@@ -18,13 +18,15 @@ import { routes } from './app.routes';
 import { Session } from './session/session';
 import { syncTabs } from './session/tab-sync';
 
+const APP_NAME = 'AuthTemplate';
+
 @Injectable()
 class PageTitle extends TitleStrategy {
   private readonly title = inject(Title);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
-    this.title.setTitle(page ? `${page} | AuthTemplate` : 'AuthTemplate');
+    this.title.setTitle(page ? `${page} | ${APP_NAME}` : APP_NAME);
   }
 }
 

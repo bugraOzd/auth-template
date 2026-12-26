@@ -8,7 +8,8 @@ test('shows the API docs and sends requests from them', async ({ page }) => {
   });
 
   await page.goto('/api/docs');
-  await expect(page.getByRole('heading', { name: 'AuthTemplate API' })).toBeVisible();
+  const title = 'AuthTemplate API';
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   // Needs the X-Requested-With header, which the page fills in.
   const logout = page.locator('.opblock', { hasText: '/api/auth/logout' });

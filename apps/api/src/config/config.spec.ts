@@ -18,7 +18,7 @@ const production = {
   MAIL_FROM: 'no-reply@app.test',
 };
 
-/** The prefix of the variables of each login provider, for example GOOGLE. */
+/** The prefix of the variables of each login provider. */
 const providers = oauthProviders.map(({ name }) => name.toUpperCase().replaceAll('-', '_'));
 
 describe('parseConfig', () => {

@@ -6,6 +6,7 @@ export const APP_CONFIG = Symbol('APP_CONFIG');
 const PLACEHOLDER_MARKER = 'change-me';
 
 const SECRET_KEYS = [
+  // One per line, also for a login provider: its client secret.
   'DATABASE_URL',
   'JWT_ACCESS_SECRET',
   'SMTP_PASS',
@@ -14,6 +15,7 @@ const SECRET_KEYS = [
 ] as const;
 
 const PAIRS = [
+  // Neither works without the other.
   ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
   ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
   ['SMTP_USER', 'SMTP_PASS'],
