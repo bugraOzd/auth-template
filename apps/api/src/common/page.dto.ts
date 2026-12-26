@@ -15,6 +15,12 @@ export interface Page<T> {
   total: number;
 }
 
+export const pageSchema = <T>(item: z.ZodType<T>) =>
+  z.strictObject({
+    items: z.array(item),
+    total: z.int().meta({ description: 'The number of items on all pages' }),
+  });
+
 export const toRange = ({ page, pageSize }: PageQuery) => ({
   skip: (page - 1) * pageSize,
   take: pageSize,

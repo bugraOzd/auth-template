@@ -52,6 +52,8 @@ const configSchema = z
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
     REQUIRE_EMAIL_VERIFICATION: flag.default(true),
+    // The docs at /api/docs. On by default, except in production.
+    API_DOCS_ENABLED: flag.optional(),
     // Emails are stored lowercased.
     SEED_ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
   })
@@ -85,7 +87,11 @@ const configSchema = z
       reject('JWT_ACCESS_SECRET', 'repeats too few characters, use a random value');
     }
   })
-  .transform((config) => ({ ...config, WEB_ORIGIN: config.WEB_ORIGIN ?? DEV_WEB_ORIGIN }));
+  .transform((config) => ({
+    ...config,
+    WEB_ORIGIN: config.WEB_ORIGIN ?? DEV_WEB_ORIGIN,
+    API_DOCS_ENABLED: config.API_DOCS_ENABLED ?? config.NODE_ENV !== 'production',
+  }));
 
 export type AppConfig = Readonly<z.infer<typeof configSchema>>;
 

@@ -1,18 +1,25 @@
 import { z } from 'zod';
+import { idSchema } from '../common/id.dto.js';
 import { displayNameSchema } from '../users/users.dto.js';
 import { COMMON_PASSWORDS } from './common-passwords.js';
 
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 128;
 
-const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email().max(254))
+  .meta({ example: 'jane@example.com' });
 
 /** The policy for new passwords: length and a common-password list, no composition rules. */
 const newPassword = z
   .string()
   .min(PASSWORD_MIN)
   .max(PASSWORD_MAX)
-  .refine((value) => !COMMON_PASSWORDS.has(value.toLowerCase()), 'This password is too common');
+  .refine((value) => !COMMON_PASSWORDS.has(value.toLowerCase()), 'This password is too common')
+  .meta({ description: 'Common passwords are refused', example: 'correct horse battery' });
 
 export const registerSchema = z.strictObject({
   email,
@@ -46,26 +53,28 @@ export const changePasswordSchema = z.strictObject({
 });
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
 
-export interface MessageResponse {
-  message: string;
-}
+export const messageResponseSchema = z.strictObject({ message: z.string() });
+export type MessageResponse = z.infer<typeof messageResponseSchema>;
 
-export interface UserResponse {
-  id: string;
-  email: string;
-  displayName: string;
-  emailVerified: boolean;
-}
+export const userResponseSchema = z.strictObject({
+  id: idSchema,
+  email: z.string(),
+  displayName: z.string(),
+  emailVerified: z.boolean(),
+});
+export type UserResponse = z.infer<typeof userResponseSchema>;
 
 /** What the web app needs to decide which parts to show. It is no protection: the guards are. */
-export interface MeResponse extends UserResponse {
-  hasPassword: boolean;
-  /** Providers the account is linked to, also those that are turned off now. */
-  linkedProviders: string[];
-  permissions: string[];
-}
+export const meResponseSchema = userResponseSchema.extend({
+  hasPassword: z.boolean(),
+  linkedProviders: z.array(z.string()).meta({
+    description: 'Providers the account is linked to, also those that are turned off now',
+  }),
+  permissions: z.array(z.string()),
+});
+export type MeResponse = z.infer<typeof meResponseSchema>;
 
-export interface ProvidersResponse {
-  /** The names of the login providers that have keys. */
-  providers: string[];
-}
+export const providersResponseSchema = z.strictObject({
+  providers: z.array(z.string()).meta({ description: 'The login providers that have keys' }),
+});
+export type ProvidersResponse = z.infer<typeof providersResponseSchema>;

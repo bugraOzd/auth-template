@@ -146,7 +146,7 @@ function toUserDetails(user: UserWithRoles): UserDetailsResponse {
     displayName: user.displayName,
     emailVerified: user.emailVerifiedAt !== null,
     isActive: user.isActive,
-    createdAt: user.createdAt,
+    createdAt: user.createdAt.toISOString(),
     roles: user.roles.map(({ role }) => role),
   };
 }

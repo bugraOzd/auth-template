@@ -1,4 +1,10 @@
-import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
+import {
+  applyDecorators,
+  createParamDecorator,
+  type ExecutionContext,
+  SetMetadata,
+} from '@nestjs/common';
+import { ApiSecurity } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { Session } from './access-token.service.js';
 
@@ -8,7 +14,9 @@ export const CREDENTIALS_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 export const IS_PUBLIC = 'isPublic';
 
 /** Opts a route out of the global auth guard. Every other route needs a valid session. */
-export const Public = () => SetMetadata(IS_PUBLIC, true);
+export const Public = () =>
+  // The empty requirement says in the API docs that no session is needed.
+  applyDecorators(SetMetadata(IS_PUBLIC, true), ApiSecurity({}));
 
 export type AuthenticatedRequest = Request & { session?: Session };
 

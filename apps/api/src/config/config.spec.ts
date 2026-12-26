@@ -105,6 +105,14 @@ describe('parseConfig', () => {
     },
   );
 
+  it('turns the API docs off in production, unless they are turned on', () => {
+    expect(parseConfig(production).API_DOCS_ENABLED).toBe(false);
+    expect(parseConfig({ ...production, API_DOCS_ENABLED: 'true' }).API_DOCS_ENABLED).toBe(true);
+    const development = { ...production, NODE_ENV: 'development' };
+    expect(parseConfig(development).API_DOCS_ENABLED).toBe(true);
+    expect(parseConfig({ ...development, API_DOCS_ENABLED: 'false' }).API_DOCS_ENABLED).toBe(false);
+  });
+
   it('refuses SMTP_USER without SMTP_PASS', () => {
     expect(() => parseConfig({ ...production, SMTP_USER: 'app' })).toThrow(/SMTP_PASS/);
   });

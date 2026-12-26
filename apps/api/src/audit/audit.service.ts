@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientInfo } from '../common/client-info.js';
 import { type Page, type PageQuery, toRange } from '../common/page.dto.js';
-import type { AuditLog } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { AuditEntryResponse } from './audit.dto.js';
 
 export type AuditEvent =
   | 'login_success'
@@ -44,14 +44,18 @@ export class AuditService {
     await writer.auditLog.create({ data: { event, userId, metadata, ...client } });
   }
 
-  async list(query: PageQuery): Promise<Page<AuditLog>> {
-    const [items, total] = await Promise.all([
+  async list(query: PageQuery): Promise<Page<AuditEntryResponse>> {
+    const [rows, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         ...toRange(query),
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       }),
       this.prisma.auditLog.count(),
     ]);
+    const items = rows.map(({ createdAt, ...row }) => ({
+      ...row,
+      createdAt: createdAt.toISOString(),
+    }));
     return { items, total };
   }
 }
