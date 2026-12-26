@@ -3,6 +3,7 @@ import { Controller, Get, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RedactingLogger } from '../src/common/redacting-logger.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createApp, WEB_ORIGIN } from './support/app.js';
 import { ApiClient, newEmail, PASSWORD } from './support/client.js';
 
@@ -148,7 +149,50 @@ describe('rate limit', () => {
     await api.get(path).expect(429);
   });
 
+  it('ignores X-Forwarded-For, so nobody gets around the limit with it', async () => {
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 11; attempt++) {
+      const ip = `203.0.113.${String(attempt)}`;
+      statuses.push((await api.post('login', {}).set('X-Forwarded-For', ip)).status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+  });
+
   it('gives other routes a higher limit', async () => {
     for (let attempt = 0; attempt < 11; attempt++) await api.post('logout').expect(204);
+  });
+});
+
+describe('behind a proxy', () => {
+  let app: INestApplication<Server>;
+  let api: ApiClient;
+
+  beforeAll(async () => {
+    app = await createApp({ rateLimit: true, env: { TRUST_PROXY_HOPS: '2' } });
+    api = new ApiClient(app);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  /** The last two addresses come from the proxies, everything before them from the client. */
+  const send = (client: string, invented = '') =>
+    api.post('login', {}).set('X-Forwarded-For', `${invented}${client}, 10.0.0.2`);
+
+  it('gives every client its own limit, which an invented address does not reset', async () => {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await send('203.0.113.1', `198.51.100.${String(attempt)}, `).expect(400);
+    }
+    await send('203.0.113.1', '198.51.100.99, ').expect(429);
+    await send('203.0.113.2').expect(400);
+  });
+
+  it('writes the address of the client to the audit log', async () => {
+    const forwarded = '198.51.100.1, 203.0.113.3, 10.0.0.2';
+    await api.login(newEmail()).set('X-Forwarded-For', forwarded).expect(401);
+    // No other test uses this address.
+    const where = { event: 'login_failure', ip: '203.0.113.3' };
+    expect(await app.get(PrismaService).auditLog.count({ where })).toBe(1);
   });
 });
