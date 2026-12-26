@@ -2,7 +2,9 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 8 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
+
+> Status: in development. Phases 0 to 9 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -32,6 +34,20 @@ In the web app, tested in a browser:
 Command line tool, tested for each combination of login providers and admin pages:
 
 - Creates a project under your name, without the login providers and admin pages you do not want, and with random secrets in `.env`. See [Create a project](#create-a-project)
+
+## Screenshots
+
+All people in the pictures are made up.
+
+| Login | Profile |
+|---|---|
+| ![Login page with email, password, Google and GitHub](docs/images/login.png) | ![Profile page with password change and linked accounts](docs/images/profile.png) |
+
+| Users | Roles |
+|---|---|
+| ![List of users with their roles](docs/images/users.png) | ![List of roles with their permissions](docs/images/roles.png) |
+
+![Audit log with a role change, a new role and a login](docs/images/audit-log.png)
 
 ## Quick start
 
@@ -241,7 +257,9 @@ The threat model, the audit events and a checklist against OWASP ASVS 5.0, with 
 
 ## What this is not
 
-No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider Keycloak, Ory, Auth0 or Clerk.
+No MFA, passkeys, SAML or multi-tenancy. It is also code that you copy and maintain, not a library that you update: a later fix in the template does not reach your project by itself.
+
+[The comparison](docs/comparison.md) with Auth.js, Better Auth, Keycloak, Supabase Auth, Clerk and ASP.NET Core Identity says when one of them is the better choice.
 
 ## Project layout
 
@@ -249,7 +267,7 @@ No MFA, passkeys, SAML or multi-tenancy yet. If you need those today, consider K
 apps/api       NestJS API
 apps/web       Angular app
 packages/cli   create-auth-starter, creates a project from the rest
-docs/          guides, security notes and open questions
+docs/          guides, comparison, security notes and open questions
 ```
 
 ## Tests
@@ -300,6 +318,10 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 
 This project was developed with Claude (Anthropic). I designed the product and wrote the security decisions into a spec together with Claude in chat, then implemented it phase by phase with Claude Code, each phase gated by a definition of done and tests. I reviewed the code and made the final decisions. Commits do not carry AI co-author trailers; this section is the disclosure.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to set up the project and what a change needs. Report security problems [privately](docs/SECURITY.md#reporting-a-vulnerability).
+
 ## License
 
-MIT
+[MIT](LICENSE). A project made from the template has to keep the license text. `create-auth-starter` puts it there as `LICENSE-TEMPLATE`. You choose the license of your own code.

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as the documentation says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove passwords, tokens, cookies, keys and email addresses from everything you paste, and do not attach your `.env`.
+        If the problem could help an attacker, [report it privately](https://github.com/bugraOzd/auth-template/security/advisories/new) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh clone or a newly created project if you can.
+      placeholder: |
+        1. Set ... in .env
+        2. Run ...
+        3. Open ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - API
+        - Web app
+        - create-auth-starter
+        - Docker or deployment
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit of the template, or the version of create-auth-starter.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node.js, Docker and browser, as far as they matter.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: For example from `docker compose logs api`. Check them for private data first.
+      render: text

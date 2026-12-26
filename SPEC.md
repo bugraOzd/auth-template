@@ -54,6 +54,7 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Repo layout | pnpm monorepo | Shared types, one clone |
 | Distribution | GitHub template repo and a CLI, `create-auth-starter` | Chosen by the author. `create-auth-template` belongs to someone else on npm. The name has no framework in it, because others may follow |
 | How the CLI removes features | Edits in the CLI, each of which fails if the template does not look as expected. No markers in the code of the template | Whoever clones the template sees normal code. A change that breaks the CLI fails its tests |
+| License | MIT, copyright "AuthTemplate contributors". A project made by the CLI has the text as `LICENSE-TEMPLATE`, and its packages name no license | MIT asks to keep the text. The license of the code added later is the choice of its owner |
 | Secrets in the CLI | It creates the JWT secret and the database password at random. It does not ask for client secrets or the SMTP password, and has no flags for them | Flags end up in the shell history and in process lists. The owner puts these into `.env` |
 | What stays without a login provider | The code that all providers share, with its tests. The routes answer 404 | A provider can be added later. Costs some code that is not used |
 | What stays without the admin pages | The API routes for users, roles and the audit log | Permissions need a way to be managed |
@@ -120,6 +121,7 @@ DoD: `npx create-auth-starter my-app` produces a project that passes its own tes
 
 ### Phase 9: Polish
 GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
+DoD: the comparison names its sources and says when another product is the better choice; the pictures are created by a script with made-up data; projects made by the CLI keep the license text and leave out what is only about the template.
 
 ## 6. Later ideas (not committed)
 
