@@ -4,7 +4,7 @@ A secure-by-default authentication and authorization template. Set your database
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 9 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 10 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -29,6 +29,7 @@ In the web app, tested in a browser:
 
 - Pages for all of the above: login, registration, mail links, profile, users, roles, audit log
 - A session that refreshes without the user noticing, also with several tabs open
+- Light and dark mode. Colors, fonts, logo and name are each set in one place, see the [guide](docs/theming.md)
 - Forms that work with the keyboard only and connect their errors to the fields for screen readers
 
 Command line tool, tested for each combination of login providers and admin pages:
@@ -235,11 +236,12 @@ To deliver mail another way than SMTP, see the [guide](docs/switch-mail-provider
 | `src/app/session/has-permission.ts` | `<a *appHasPermission="'users:read'">` shows an element only with a permission |
 | `src/app/api/api.interceptor.ts` | Adds the CSRF header. After a 401 it refreshes the session and sends the request once more |
 | `src/app/forms` | Text field with label and errors, submit button, and `apiForm()`, which shows at each field what the API refuses |
+| `src/theme` | Colors, fonts and logo. The [guide](docs/theming.md) also covers the name and dark mode |
 | `src/app/home/home.ts` | The first page after login. Your application starts here |
 
 Guards and the directive only decide what to show. Protect the data in the API, with `@RequirePermissions()`.
 
-The browser holds the tokens in httpOnly cookies, so the web app cannot read them and stores nothing itself. Only one tab refreshes at a time, because the API takes a refresh token that arrives twice for a stolen one. This uses the Web Locks API, which browsers offer on https and on localhost.
+The browser holds the tokens in httpOnly cookies, so the web app cannot read them. It stores only the choice of light or dark mode. Only one tab refreshes at a time, because the API takes a refresh token that arrives twice for a stolen one. This uses the Web Locks API, which browsers offer on https and on localhost.
 
 ## Database changes
 
