@@ -93,6 +93,7 @@ export class UserAdminService {
     return this.prisma.$transaction(async (tx) => {
       const actor = await this.access.begin(tx, actorId, 'roles:manage');
       const user = await this.find(tx, userId);
+      this.access.requireCovers(actor, await this.access.accessOf(userId, tx));
       const before = user.roles.map(({ role }) => role.id);
       const { added, removed } = difference(before, roleIds);
       if (added.length === 0 && removed.length === 0) return toUserDetails(user);

@@ -258,6 +258,20 @@ describe('admin endpoints', () => {
       await setPermissions(manager, weak.id).expect(200);
     });
 
+    it('cannot change the roles of a user who may do more, not even harmless ones', async () => {
+      const manager = await api.signUpWithPermissions('roles:manage');
+      const harmless = await api.createRole();
+      const target = await api.signUpWithRoles('admin');
+      await setRoles(manager, target.id, adminRoleId, harmless.id).expect(403);
+      expect(await rolesOf(target.id)).toEqual(['admin']);
+
+      const auditor = await api.signUpWithPermissions('audit:read');
+      const { roleId } = await prisma.userRole.findFirstOrThrow({ where: { userId: auditor.id } });
+      await setRoles(admin, auditor.id, roleId, harmless.id).expect(200);
+      await setRoles(manager, auditor.id, roleId).expect(403);
+      expect(await rolesOf(auditor.id)).toContain(harmless.name);
+    });
+
     it('cannot change a user who may do more', async () => {
       const writer = await api.signUpWithPermissions('users:write');
       const auditor = await api.signUpWithPermissions('audit:read');
