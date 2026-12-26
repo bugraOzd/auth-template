@@ -15,6 +15,15 @@ export function generate(template: Files, options: Options): Files {
   if (!options.adminUi) removeAdminUi(project);
   keepProviders(project, options.providers);
 
+  // The license asks to keep its text and copyright line. It says nothing about the code that is
+  // added later, so the packages of the project do not claim a license.
+  const license = project.read('LICENSE');
+  project.remove('LICENSE');
+  for (const path of ['package.json', 'apps/api/package.json', 'apps/web/package.json']) {
+    project.removeLines(path, '"license": "MIT"', 1);
+  }
+  project.replace('docs/SECURITY.md', reportingOf(project), 'There is no reporting process yet.');
+
   const title = titleOf(options.name);
   project.removeLines('.prettierignore', 'CLAUDE.md', 1);
   project.removeLines('.prettierignore', 'SPEC.md', 1);
@@ -27,8 +36,17 @@ export function generate(template: Files, options: Options): Files {
   project.replace('docs/SECURITY.md', ']: OPEN_QUESTIONS.md', `]: ${OPEN_QUESTIONS_URL}`);
   project.write('README.md', createReadme(project.read('README.md'), title, options));
 
+  project.write('LICENSE-TEMPLATE', license);
+
   project.write('.env', createEnv(project.read('.env.example'), options));
   return project.files;
+}
+
+/** How to report a vulnerability in the template, which is the wrong place for one in a project. */
+function reportingOf(project: Project): string {
+  const text = /## Reporting a vulnerability\n\n(.+)\n/.exec(project.read('docs/SECURITY.md'))?.[1];
+  if (!text) throw new Error('docs/SECURITY.md does not say how to report a vulnerability');
+  return text;
 }
 
 /** `my-app` becomes `My App`. */

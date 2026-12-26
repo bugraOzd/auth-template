@@ -55,5 +55,9 @@ The API describes its routes at http://localhost:3000/api/docs.
 - [Switch the mail provider](docs/switch-mail-provider.md)
 - [Deployment](docs/deployment.md)
 - [Security notes](docs/SECURITY.md)
+
+## License
+
+The parts that come from the template are under the MIT license. Keep [its text](LICENSE-TEMPLATE) in the project. The license of your own code is up to you.
 `;
 }

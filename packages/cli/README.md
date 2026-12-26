@@ -28,6 +28,10 @@ It asks for everything that no flag answers. `--yes` uses the defaults instead.
 - **The admin pages:** the pages and their tests. The API keeps its routes for users, roles and the audit log.
 - **Mailpit, with `--mail smtp`:** the container of the local environment. The tests of the project still use one.
 
+## License
+
+MIT. The project gets the license text as `LICENSE-TEMPLATE`, which has to stay there. The license of your own code is up to you.
+
 ## Secrets
 
 The tool writes `.env` with a random JWT secret and database password. Git ignores the file. It never asks for client secrets or the password of a mail server, because flags end up in the history of your shell. Put those into `.env` yourself.

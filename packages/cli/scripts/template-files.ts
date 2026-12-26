@@ -13,7 +13,13 @@ const EXCLUDED = [
   '.github/workflows/cli.yml',
   'CLAUDE.md',
   'SPEC.md',
+  'CONTRIBUTING.md',
   'docs/OPEN_QUESTIONS.md',
+  'docs/comparison.md',
+  'docs/images/',
+  '.github/ISSUE_TEMPLATE/',
+  'apps/web/screenshots/',
+  'apps/web/playwright.screenshots.config.ts',
 ];
 
 /** The committed files of this repository, as they are on disk, without those listed above. */
@@ -28,5 +34,11 @@ export function collectTemplate(): Files {
   }
   const template = new Project(files);
   removeWorkspacePackage(template, 'packages/cli');
+  template.removeLines('apps/web/package.json', '"screenshots"', 1);
+  template.replace(
+    'apps/web/tsconfig.e2e.json',
+    '["playwright*.config.ts", "e2e/**/*.ts", "screenshots/**/*.ts"]',
+    '["playwright.config.ts", "e2e/**/*.ts"]',
+  );
   return template.files;
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 
 /** Matches `mailpit-test` in compose.yaml. */
-const MAILPIT_API = 'http://127.0.0.1:8026/api/v1';
+export const MAILPIT_API = 'http://127.0.0.1:8026/api/v1';
 
 /** Created by the seed, without a password. */
 export const ADMIN_EMAIL = 'admin@example.com';

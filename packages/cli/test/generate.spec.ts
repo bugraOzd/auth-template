@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { collectTemplate } from '../scripts/template-files.ts';
@@ -22,9 +23,17 @@ describe('the template', () => {
     expect(paths).not.toContain('.env');
     expect(paths).not.toContain('CLAUDE.md');
     expect(paths).not.toContain('SPEC.md');
+    expect(paths).not.toContain('CONTRIBUTING.md');
+    expect(paths.filter((path) => /ISSUE_TEMPLATE|images|screenshots/.test(path))).toEqual([]);
     expect(paths.filter((path) => path.startsWith('packages/'))).toEqual([]);
     expect(text(template, 'pnpm-lock.yaml')).not.toContain('packages/cli');
   });
+});
+
+// npm only adds a license to a package from the folder of that package.
+it('has the same license in the package of the tool', () => {
+  const own = readFileSync(new URL('../LICENSE', import.meta.url), 'utf8');
+  expect(own).toBe(text(template, 'LICENSE'));
 });
 
 describe.each(COMBINATIONS)('$title', ({ options }) => {
@@ -70,8 +79,24 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     // Only links to the template are left.
     const link = /\[AuthTemplate\]|bugraOzd\/auth-template/g;
     for (const path of filesWith(files, /auth-?template/i)) {
+      if (path === 'LICENSE-TEMPLATE') continue;
       expect(text(files, path).replaceAll(link, ''), path).not.toMatch(/auth-?template/i);
     }
+  });
+
+  it('keeps the license of the template, and claims none for the project', () => {
+    expect(text(files, 'LICENSE-TEMPLATE')).toBe(text(template, 'LICENSE'));
+    expect(files.has('LICENSE')).toBe(false);
+    for (const [path, content] of files) {
+      if (path.endsWith('package.json')) {
+        expect(JSON.parse(content.toString('utf8')), path).not.toHaveProperty('license');
+      }
+    }
+  });
+
+  it('does not send reports about the project to the template', () => {
+    expect(filesWith(files, /security\/advisories/)).toEqual([]);
+    expect(text(files, 'docs/SECURITY.md')).toContain('There is no reporting process yet.');
   });
 
   it('links only to files that exist', () => {

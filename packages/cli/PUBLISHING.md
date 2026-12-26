@@ -10,3 +10,8 @@ Needs an npm account with two-factor authentication. The name was free on 26 Dec
 6. In the main README, replace the build steps under "Create a project" with that command.
 
 `npm publish` builds the package first (`prepack`).
+
+## Before the repository becomes public
+
+1. As soon as it is public, turn on "Private vulnerability reporting" in its settings under "Advanced Security". `docs/SECURITY.md` and the issue forms link to it, and GitHub offers it only for public repositories.
+2. Open the README, the comparison and "New issue" in a private window, and check the pictures and links.
