@@ -40,9 +40,9 @@ Command line tool, tested for each combination of login providers and admin page
 
 All people in the pictures are made up.
 
-| Login | Profile |
-|---|---|
-| ![Login page with email, password, Google and GitHub](docs/images/login.png) | ![Profile page with password change and linked accounts](docs/images/profile.png) |
+| Login | Dark mode | Profile |
+|---|---|---|
+| ![Login page with email, password, Google and GitHub](docs/images/login.png) | ![The same login page in dark mode](docs/images/login-dark.png) | ![Profile page with password change and linked accounts](docs/images/profile.png) |
 
 | Users | Roles |
 |---|---|

@@ -98,6 +98,9 @@ test('pages', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
   await page.screenshot({ path: image('login.png'), fullPage: true });
+  await page.getByLabel('Color scheme').selectOption('Dark');
+  await page.screenshot({ path: image('login-dark.png'), fullPage: true });
+  await page.getByLabel('Color scheme').selectOption('System');
 
   for (const [name, email] of PEOPLE) await addPerson(page, name, email);
   await resetPassword(page, ADMIN_EMAIL, PASSWORD);
