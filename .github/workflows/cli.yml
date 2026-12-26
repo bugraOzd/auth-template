@@ -79,6 +79,7 @@ jobs:
           cp pnpm-lock.yaml ../pnpm-lock.yaml
           pnpm install --lockfile-only --no-frozen-lockfile
           diff ../pnpm-lock.yaml pnpm-lock.yaml
+      # Playwright without --with-deps, as in ci.yml
       - name: Run the checks of the project
         working-directory: ${{ runner.temp }}/my-app
         run: |
@@ -89,7 +90,7 @@ jobs:
           pnpm test
           pnpm test:e2e
           pnpm build
-          pnpm --filter ./apps/web exec playwright install --with-deps chromium
+          pnpm --filter ./apps/web exec playwright install chromium
           pnpm test:browser
 
   start:
