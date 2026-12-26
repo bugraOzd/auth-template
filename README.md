@@ -2,7 +2,7 @@
 
 A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and Angular app.
 
-> Status: in development. Phases 0 to 5 are built: the API has registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. The web app has no auth pages yet, so the links in the mails do not lead anywhere until phase 6. There are no admin pages either. See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
+> Status: in development. Phases 0 to 6 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. There are no production images yet, and the setup still takes two extra commands (phase 7). See `SPEC.md` for the phase plan. Sections marked (planned) are not built yet.
 
 ## Why
 
@@ -22,9 +22,14 @@ Built, with e2e tests:
 - Log output with secrets and emails masked by pattern
 - Audit rows for logins, logouts, refused requests, refresh-token reuse, email verification, password changes, linked or unlinked providers, role changes, and activated or deactivated users
 
+In the web app, tested in a browser:
+
+- Pages for all of the above: login, registration, mail links, profile, users, roles, audit log
+- A session that refreshes without the user noticing, also with several tabs open
+- Forms that work with the keyboard only and connect their errors to the fields for screen readers
+
 Planned:
 
-- Angular app: auth pages, profile, admin pages
 - CLI scaffolding: `npx create-auth-template my-app`
 
 ## Quick start
@@ -44,7 +49,7 @@ docker compose exec api pnpm run db:deploy
 docker compose exec api pnpm run db:seed
 ```
 
-Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025. The API answers at http://localhost:3000/api/health.
+Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025, where all mails arrive. To log in as the first admin, set `SEED_ADMIN_EMAIL` before the seed and use "Forgot your password?" with that address. The API answers at http://localhost:3000/api/health.
 
 For live reload, install Node.js and pnpm, then run `pnpm dev`. After `pnpm install` and `pnpm db:generate` (creates the Prisma client), `pnpm lint`, `pnpm typecheck` and `pnpm build` also work outside Docker. If the pnpm on your machine fails to switch to the pinned version, use `npx pnpm@12.30.1` instead of `pnpm`.
 
@@ -58,6 +63,7 @@ All variables are validated at startup. Those for features that are not built ye
 | `PORT` | API port, default `3000` |
 | `WEB_ORIGIN` | Origin of the web app, the only one CORS allows. Required in production, where it must use https. Defaults to `http://localhost:4200` elsewhere |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Local Postgres container |
+| `POSTGRES_PORT` | Optional. Port of that container on your machine, default `5432`. Set another one if you already run PostgreSQL |
 | `DATABASE_URL` | PostgreSQL connection string. Docker Compose builds its own from `POSTGRES_*` |
 | `JWT_ACCESS_SECRET` | Signs access tokens (random value, at least 32 characters) |
 | `COOKIE_SECURE` | Defaults to `true`. The API refuses `false` in production |
@@ -84,7 +90,8 @@ State-changing requests need an `X-Requested-With` header with any value.
 | `POST /api/auth/forgot-password` | 202 | Body: `email`. Always the same answer |
 | `POST /api/auth/reset-password` | 204 | Body: `token`, `password`. Verifies the email and ends all sessions |
 | `POST /api/auth/change-password` | 204 | Needs a session. Body: `currentPassword`, `newPassword`. Ends all other sessions and replaces both cookies |
-| `GET /api/auth/me` | 200 | The logged-in user |
+| `GET /api/auth/me` | 200 | The logged-in user, with `hasPassword`, `linkedProviders` and `permissions` |
+| `GET /api/auth/providers` | 200 | The login providers that have keys |
 | `GET /api/auth/google`, `GET /api/auth/github` | 302 | Open it in the browser, not with a script. Redirects to the provider. 404 without keys |
 | `GET /api/auth/<provider>/callback` | 302 | Sets both cookies and redirects to `WEB_ORIGIN`, or to `/login?error=<code>` |
 | `DELETE /api/auth/google`, `DELETE /api/auth/github` | 204 | Needs a session. Unlinks the provider. 409 if it is the only way to log in |
@@ -99,7 +106,7 @@ State-changing requests need an `X-Requested-With` header with any value.
 
 Routes that name a permission answer 401 without a session and 403 without the permission.
 
-Refresh, logout, me, unlinking and the routes that need a permission allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
+Refresh, logout, me, providers, unlinking and the routes that need a permission allow 100 requests per minute per IP, the other auth routes 10 each. Health has no limit.
 
 ### Roles and permissions
 
@@ -120,7 +127,7 @@ To add a permission, add it to `apps/api/src/roles/permissions.ts` and run the s
 - Roles can only be given to accounts with a verified email.
 - Permissions are read from the database, so a change applies to the next request.
 
-**First admin:** set `SEED_ADMIN_EMAIL` and run the seed, best before anyone can register. It creates the account without a password. Ask for a password reset for that address (`POST /api/auth/forgot-password`) to set one. If the address already has a verified account, that account becomes an admin. An unverified one is refused, because someone else may have registered it. Once an admin can log in, the setting has no effect.
+**First admin:** set `SEED_ADMIN_EMAIL` and run the seed, best before anyone can register. It creates the account without a password. Use "Forgot your password?" on the login page with that address to set one. If the address already has a verified account, that account becomes an admin. An unverified one is refused, because someone else may have registered it. Once an admin can log in, the setting has no effect.
 
 ### Social login
 
@@ -139,7 +146,7 @@ What happens after the provider confirms who the user is:
 
 A user without a password can set one through the password reset. After unlinking, logging in with the same provider and email links it again.
 
-The error codes for the login page are `oauth_cancelled`, `oauth_email_not_verified` and `oauth_failed`. The exact reason of a failure is in the audit log. **The login page does not exist yet (phase 6).**
+The error codes for the login page are `oauth_cancelled`, `oauth_email_not_verified` and `oauth_failed`. The exact reason of a failure is in the audit log. The login page shows a text for each.
 
 The e2e tests run the real Passport strategies against a local stand-in for both providers. To add a provider, implement `OAuthProviderConfig` in `apps/api/src/auth/oauth`, add it to `oauth-providers.ts`, and add its keys to the configuration.
 
@@ -147,9 +154,26 @@ The e2e tests run the real Passport strategies against a local stand-in for both
 
 Verification links work for 24 hours, reset links for 30 minutes. Each works once, and a new link replaces the older one of the same type. An account gets at most one verification mail, one reset mail and one "you already have an account" mail in 60 seconds. Further requests get the usual answer, but no mail.
 
-Links point to `/verify-email` and `/reset-password` on `WEB_ORIGIN`, with the token after `#token=`. Browsers do not send that part to servers, so it does not end up in access logs. **These pages do not exist yet (phase 6).** Until then, copy the token from the mail and send it to the API.
+Links point to `/verify-email` and `/reset-password` on `WEB_ORIGIN`, with the token after `#token=`. Browsers do not send that part to servers, so it does not end up in access logs. The pages remove it from the address bar. The verification page waits for a click, because some mail scanners open every link.
 
 To deliver mail another way than SMTP, implement `MailProvider` in `apps/api/src/mail` and bind it in `MailModule`.
+
+## Web app
+
+`apps/web` is an Angular app with standalone components, signals and Signal Forms. The parts to know when you build on it:
+
+| Part | What it does |
+|---|---|
+| `src/app/session/session.ts` | Who is logged in. `session.can('users:read')` for a permission |
+| `src/app/session/guards.ts` | `authGuard`, `guestGuard` and `requirePermission('users:read')` for routes |
+| `src/app/session/has-permission.ts` | `<a *appHasPermission="'users:read'">` shows an element only with a permission |
+| `src/app/api/api.interceptor.ts` | Adds the CSRF header. After a 401 it refreshes the session and sends the request once more |
+| `src/app/forms` | Text field with label and errors, submit button, and `apiForm()`, which shows at each field what the API refuses |
+| `src/app/home/home.ts` | The first page after login. Your application starts here |
+
+Guards and the directive only decide what to show. Protect the data in the API, with `@RequirePermissions()`.
+
+The browser holds the tokens in httpOnly cookies, so the web app cannot read them and stores nothing itself. Only one tab refreshes at a time, because the API takes a refresh token that arrives twice for a stolen one. This uses the Web Locks API, which browsers offer on https and on localhost.
 
 ## Database changes
 
@@ -184,10 +208,15 @@ docs/          security notes and open questions; guides (planned)
 pnpm test        # unit
 docker compose --profile test up --detach --wait postgres-test mailpit-test
 pnpm test:e2e    # API over HTTP against a real Postgres and Mailpit
+pnpm build       # test:browser runs the built API
+pnpm --filter @auth-template/web exec playwright install chromium   # once
+pnpm test:browser   # web app in Chromium, against the real API
 pnpm audit       # known vulnerabilities in dependencies, also in CI
 ```
 
-Each e2e run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
+The browser tests use the ports 4300 and 3100, so `pnpm dev` can keep running.
+
+Each e2e and browser run creates its own database, applies the migrations and drops the database at the end. It does not touch the development database. Set `TEST_DATABASE_URL` to use another server; that user must be allowed to create databases.
 
 ## Versions
 
@@ -212,6 +241,7 @@ Exact versions of all packages are pinned in `package.json` files and `pnpm-lock
 | passport-github2 | 0.1.12 |
 | zod | 4.6.7 |
 | Vitest | 5.1.2 |
+| Playwright | 1.66.1 |
 | PostgreSQL | 18 |
 | Mailpit | 1.35 |
 
