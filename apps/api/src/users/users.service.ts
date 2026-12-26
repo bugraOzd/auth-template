@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { User } from '../generated/prisma/client.js';
+import type { OAuthAccount, User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueViolation } from '../prisma/unique-violation.js';
 
@@ -19,6 +19,13 @@ export class UsersService {
 
   findActiveById(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id, isActive: true } });
+  }
+
+  findActiveWithProviders(id: string): Promise<(User & { oauthAccounts: OAuthAccount[] }) | null> {
+    return this.prisma.user.findUnique({
+      where: { id, isActive: true },
+      include: { oauthAccounts: { orderBy: { provider: 'asc' } } },
+    });
   }
 
   /** Returns false and changes nothing when the email is taken. */

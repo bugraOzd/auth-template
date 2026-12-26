@@ -1,8 +1,8 @@
 # Security
 
-What the API protects against, how, and what it does not cover. Written at the end of phase 5, for the API only: the web app has no auth pages yet (phase 6), and there are no production images yet (phase 7).
+What the API and the web app protect against, how, and what they do not cover. Written at the end of phase 5 and extended in phase 6 for the web app. There are no production images yet (phase 7), so nothing here covers how the web app is served.
 
-This is a self-assessment by the author. Nobody independent has reviewed or tested this project. "Tested" means that an automated test in the repository checks it. Test files are in `apps/api/test` unless a path is given.
+This is a self-assessment by the author. Nobody independent has reviewed or tested this project. "Tested" means that an automated test in the repository checks it. Test files are in `apps/api/test` unless a path is given. `web:` stands for `apps/web/src/app` and `browser:` for `apps/web/e2e`.
 
 ## Reporting a vulnerability
 
@@ -91,6 +91,19 @@ There is no reporting process yet. It will be added with `CONTRIBUTING` in phase
 | Keeping rights after they were removed | Permissions and the session are read from the database on each request                                      | `access-control`                | A request that is already running may finish |
 | Removing the last admin                | Refused, also when two requests run at the same time                                                        | `last-admin`                    |                                              |
 
+### The web app
+
+| Threat                                            | Defense                                                                               | Tested in                                       | What remains                                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A script in the page steals the tokens            | They are in httpOnly cookies. The app stores nothing in the browser                   | `browser: account`                              | A script that runs in the page can still send requests as the user. There is no Content-Security-Policy for the pages yet (phase 7) |
+| Text from users or the API runs as HTML           | Angular escapes it. No `innerHTML` and no bypass of the sanitizer                     |                                                 | No test of its own                                                                                                                  |
+| A link that leads to another site after the login | Only paths inside the app are accepted as `returnUrl`                                 | `web: session/guards.spec.ts`                   |                                                                                                                                     |
+| A link that shows a made-up message               | Error codes in the address choose between fixed texts. Notices are not in the address | `web: auth/pages.spec.ts`                       |                                                                                                                                     |
+| A mail link in the history or in a copied address | The token is removed from the address at once                                         | `web: auth/pages.spec.ts`, `browser: account`   | Until then, a browser extension or history sync can see it                                                                          |
+| A mail scanner that opens the verification link   | The page waits for a click                                                            | `web: auth/pages.spec.ts`                       | A scanner that also clicks                                                                                                          |
+| Showing one user while acting as another          | All tabs load again when someone logs in or out                                       | `browser: session`                              |                                                                                                                                     |
+| Seeing admin pages without the permission         | Guards and hidden links are for convenience. The API refuses the data                 | `web: session/guards.spec.ts`, `access-control` | The code of the pages can be downloaded by anyone. It contains no data                                                              |
+
 ## Defense against password guessing
 
 - Routes that take a password or cause a mail: 10 requests per minute, per IP and route (`CREDENTIALS_LIMIT` in `auth.decorators.ts`). Other routes: 100 (`app.module.ts`). Health has no limit.
@@ -162,66 +175,66 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 
 ### Level 1
 
-| Requirement                               | Status      | Notes                                                                              |
-| ----------------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
-| 1.2.1 Output encoding                     | Met         | JSON by Express, mails escaped (`password`)                                        |
-| 1.2.2 Building URLs                       | Met         | From `WEB_ORIGIN` (http or https only), base64url tokens and fixed error codes     |
-| 1.2.3 JSON injection                      | Met         | Only `JSON.stringify`                                                              |
-| 1.2.4 SQL injection                       | Met         | Prisma, parameters in raw statements. No test of its own                           |
-| 1.2.5 OS commands                         | n/a         | None                                                                               |
-| 1.3.1 HTML input                          | n/a         | None accepted                                                                      |
-| 1.3.2 No `eval`                           | Met         |                                                                                    |
-| 1.5.1 XML parsers                         | n/a         | None                                                                               |
-| 2.1.1 Documented input rules              | Partial     | The schemas are in the code. README names the fields, but not every rule           |
-| 2.2.1 Input validation                    | Met         | Strict schemas (`auth`, `admin`)                                                   |
-| 2.2.2 Validation on the server            | Met         |                                                                                    |
-| 2.3.1 Steps in order                      | Met         | Verification before login, links work once (`email-verification`, `password`)      |
-| 3.2.1 Content in the wrong context        | Met         | CSP and `nosniff` (`protection`)                                                   |
-| 3.2.2 Safe rendering of text              | Not covered | Web app, phase 6                                                                   |
-| 3.3.1 Secure cookies with name prefix     | Partial     | `Secure` is set (`session`), but the names have no `__Secure-` prefix              |
-| 3.4.1 HSTS                                | Met         | API only (`protection`). The web app is part of phase 7                            |
-| 3.4.2 CORS                                | Met         | One fixed origin (`protection`)                                                    |
-| 3.5.1 CSRF                                | Met         | Custom header (`protection`, `access-control`)                                     |
-| 3.5.2 No way around the preflight         | Met         | The same header is required on every state-changing request                        |
-| 3.5.3 Safe methods change nothing         | Met         | Exception: the OAuth callback is a GET that logs in, protected by `state` and PKCE |
-| 4.1.1 Content type with charset           | Met         | `protection`                                                                       |
-| 4.4.1 WebSocket over TLS                  | n/a         | None                                                                               |
-| 5.2.1, 5.2.2, 5.3.1, 5.3.2 Files          | n/a         | None accepted                                                                      |
-| 6.1.1 Documented brute-force defense      | Met         | See above                                                                          |
-| 6.2.1 At least 8 characters               | Met         | 10                                                                                 |
-| 6.2.2, 6.2.3 Password change              | Met         | Needs the current password (`password`)                                            |
-| 6.2.4 Check against 3000 common passwords | Partial     | 78 entries                                                                         |
-| 6.2.5 No composition rules                | Met         |                                                                                    |
-| 6.2.6, 6.2.7 Password fields, pasting     | Not covered | Web app, phase 6                                                                   |
-| 6.2.8 Password used as entered            | Met         | No trimming or shortening                                                          |
-| 6.3.1 Brute-force defense works           | Partial     | Per IP and process. Not usable behind a proxy yet                                  |
-| 6.3.2 No default accounts                 | Met         | The seed creates an admin without a password, only if configured (`seed`)          |
-| 6.4.1 Activation codes                    | Met         | Random, expire, work once (`email-verification`)                                   |
-| 6.4.2 No secret questions                 | Met         |                                                                                    |
-| 7.2.1 Sessions checked on the server      | Met         |                                                                                    |
-| 7.2.2 Generated session tokens            | Met         |                                                                                    |
-| 7.2.3 Random tokens                       | Met         | 32 bytes (`session`)                                                               |
-| 7.2.4 New session at login, old one ended | Partial     | New one, yes. Logging in again does not end an earlier session of the same browser |
-| 7.4.1 No use after logout                 | Met         | Both tokens (`session`, `access-control`)                                          |
-| 7.4.2 Sessions end with deactivation      | Met         | `admin`                                                                            |
-| 8.1.1 Documented access rules             | Met         | README, "Roles and permissions"                                                    |
-| 8.2.1 Access to functions                 | Met         | `access-control`, `route-inventory`                                                |
-| 8.2.2 Access to data                      | Met         | Users act on their own account, admins only within their rights (`admin`)          |
-| 8.3.1 Enforced on the server              | Met         |                                                                                    |
-| 9.1.1 Signature checked                   | Met         | `session`                                                                          |
-| 9.1.2 Allowed algorithms                  | Met         | HS256 only (`session`)                                                             |
-| 9.1.3 Trusted keys                        | Met         | From the configuration only                                                        |
-| 9.2.1 Expiry checked                      | Met         | `session`                                                                          |
-| 10.4.1 to 10.4.5 Authorization server     | n/a         | This is an OAuth client, not a server                                              |
-| 11.3.1, 11.3.2 Ciphers                    | n/a         | The API encrypts nothing itself                                                    |
-| 11.4.1 Hash functions                     | Met         | SHA-256, HMAC-SHA-256, argon2id                                                    |
-| 12.1.1, 12.2.1, 12.2.2 TLS                | Not covered | Up to the deployment                                                               |
-| 13.4.1 No source control metadata         | Met         | `.git` is excluded from the images. They are for development                       |
-| 14.2.1 No sensitive data in URLs          | Met         | Exception: `code` and `state` of OAuth                                             |
-| 14.3.1 Client storage cleared             | Partial     | Cookies are cleared and nothing is cached. The rest is the web app, phase 6        |
-| 15.1.1 Time frames for updates            | Met         | See "Vulnerable dependencies"                                                      |
-| 15.2.1 Components within them             | Met         | Checked by `pnpm audit`                                                            |
-| 15.3.1 Only the needed fields             | Met         | Users without the password hash (`auth`, `admin`)                                  |
+| Requirement                               | Status      | Notes                                                                                                                                                              |
+| ----------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.2.1 Output encoding                     | Met         | JSON by Express, mails escaped (`password`)                                                                                                                        |
+| 1.2.2 Building URLs                       | Met         | From `WEB_ORIGIN` (http or https only), base64url tokens and fixed error codes                                                                                     |
+| 1.2.3 JSON injection                      | Met         | Only `JSON.stringify`                                                                                                                                              |
+| 1.2.4 SQL injection                       | Met         | Prisma, parameters in raw statements. No test of its own                                                                                                           |
+| 1.2.5 OS commands                         | n/a         | None                                                                                                                                                               |
+| 1.3.1 HTML input                          | n/a         | None accepted                                                                                                                                                      |
+| 1.3.2 No `eval`                           | Met         |                                                                                                                                                                    |
+| 1.5.1 XML parsers                         | n/a         | None                                                                                                                                                               |
+| 2.1.1 Documented input rules              | Partial     | The schemas are in the code. README names the fields, but not every rule                                                                                           |
+| 2.2.1 Input validation                    | Met         | Strict schemas (`auth`, `admin`)                                                                                                                                   |
+| 2.2.2 Validation on the server            | Met         |                                                                                                                                                                    |
+| 2.3.1 Steps in order                      | Met         | Verification before login, links work once (`email-verification`, `password`)                                                                                      |
+| 3.2.1 Content in the wrong context        | Met         | CSP and `nosniff` (`protection`)                                                                                                                                   |
+| 3.2.2 Safe rendering of text              | Met         | Angular interpolation, no `innerHTML`. No test of its own                                                                                                          |
+| 3.3.1 Secure cookies with name prefix     | Partial     | `Secure` is set (`session`), but the names have no `__Secure-` prefix                                                                                              |
+| 3.4.1 HSTS                                | Met         | API only (`protection`). The web app is part of phase 7                                                                                                            |
+| 3.4.2 CORS                                | Met         | One fixed origin (`protection`)                                                                                                                                    |
+| 3.5.1 CSRF                                | Met         | Custom header (`protection`, `access-control`)                                                                                                                     |
+| 3.5.2 No way around the preflight         | Met         | The same header is required on every state-changing request                                                                                                        |
+| 3.5.3 Safe methods change nothing         | Met         | Exception: the OAuth callback is a GET that logs in, protected by `state` and PKCE                                                                                 |
+| 4.1.1 Content type with charset           | Met         | `protection`                                                                                                                                                       |
+| 4.4.1 WebSocket over TLS                  | n/a         | None                                                                                                                                                               |
+| 5.2.1, 5.2.2, 5.3.1, 5.3.2 Files          | n/a         | None accepted                                                                                                                                                      |
+| 6.1.1 Documented brute-force defense      | Met         | See above                                                                                                                                                          |
+| 6.2.1 At least 8 characters               | Met         | 10                                                                                                                                                                 |
+| 6.2.2, 6.2.3 Password change              | Met         | Needs the current password (`password`)                                                                                                                            |
+| 6.2.4 Check against 3000 common passwords | Partial     | 78 entries                                                                                                                                                         |
+| 6.2.5 No composition rules                | Met         |                                                                                                                                                                    |
+| 6.2.6, 6.2.7 Password fields, pasting     | Met         | `type=password` with an option to show it. Pasting and password managers are not blocked                                                                           |
+| 6.2.8 Password used as entered            | Met         | No trimming or shortening                                                                                                                                          |
+| 6.3.1 Brute-force defense works           | Partial     | Per IP and process. Not usable behind a proxy yet                                                                                                                  |
+| 6.3.2 No default accounts                 | Met         | The seed creates an admin without a password, only if configured (`seed`)                                                                                          |
+| 6.4.1 Activation codes                    | Met         | Random, expire, work once (`email-verification`)                                                                                                                   |
+| 6.4.2 No secret questions                 | Met         |                                                                                                                                                                    |
+| 7.2.1 Sessions checked on the server      | Met         |                                                                                                                                                                    |
+| 7.2.2 Generated session tokens            | Met         |                                                                                                                                                                    |
+| 7.2.3 Random tokens                       | Met         | 32 bytes (`session`)                                                                                                                                               |
+| 7.2.4 New session at login, old one ended | Partial     | New one, yes. Logging in again does not end an earlier session of the same browser                                                                                 |
+| 7.4.1 No use after logout                 | Met         | Both tokens (`session`, `access-control`)                                                                                                                          |
+| 7.4.2 Sessions end with deactivation      | Met         | `admin`                                                                                                                                                            |
+| 8.1.1 Documented access rules             | Met         | README, "Roles and permissions"                                                                                                                                    |
+| 8.2.1 Access to functions                 | Met         | `access-control`, `route-inventory`                                                                                                                                |
+| 8.2.2 Access to data                      | Met         | Users act on their own account, admins only within their rights (`admin`)                                                                                          |
+| 8.3.1 Enforced on the server              | Met         |                                                                                                                                                                    |
+| 9.1.1 Signature checked                   | Met         | `session`                                                                                                                                                          |
+| 9.1.2 Allowed algorithms                  | Met         | HS256 only (`session`)                                                                                                                                             |
+| 9.1.3 Trusted keys                        | Met         | From the configuration only                                                                                                                                        |
+| 9.2.1 Expiry checked                      | Met         | `session`                                                                                                                                                          |
+| 10.4.1 to 10.4.5 Authorization server     | n/a         | This is an OAuth client, not a server                                                                                                                              |
+| 11.3.1, 11.3.2 Ciphers                    | n/a         | The API encrypts nothing itself                                                                                                                                    |
+| 11.4.1 Hash functions                     | Met         | SHA-256, HMAC-SHA-256, argon2id                                                                                                                                    |
+| 12.1.1, 12.2.1, 12.2.2 TLS                | Not covered | Up to the deployment                                                                                                                                               |
+| 13.4.1 No source control metadata         | Met         | `.git` is excluded from the images. They are for development                                                                                                       |
+| 14.2.1 No sensitive data in URLs          | Met         | Exception: `code` and `state` of OAuth                                                                                                                             |
+| 14.3.1 Client storage cleared             | Partial     | Cookies are cleared, nothing is cached or stored, and all tabs forget the user (`browser: session`). If the server cannot be reached, the logout fails and says so |
+| 15.1.1 Time frames for updates            | Met         | See "Vulnerable dependencies"                                                                                                                                      |
+| 15.2.1 Components within them             | Met         | Checked by `pnpm audit`                                                                                                                                            |
+| 15.3.1 Only the needed fields             | Met         | Users without the password hash (`auth`, `admin`)                                                                                                                  |
 
 ### Level 2, chapters 6 to 10 and 16
 
@@ -247,7 +260,7 @@ Requirement numbers are those of [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree
 | 7.3.1 Inactivity timeout                                | Met         | 7 days (`session`)                                                                                                     |
 | 7.3.2 Maximum session lifetime                          | Not covered | See [open questions](OPEN_QUESTIONS.md)                                                                                |
 | 7.4.3 End other sessions after a change                 | Partial     | Password change and reset, yes (`password`). Unlinking a provider, no                                                  |
-| 7.4.4 Visible logout                                    | Not covered | Web app, phase 6                                                                                                       |
+| 7.4.4 Visible logout                                    | Met         | On every page (`browser: session`)                                                                                     |
 | 7.4.5 Admins can end sessions                           | Partial     | Only by deactivating the user                                                                                          |
 | 7.5.1 Log in again before sensitive changes             | Partial     | For the password. Not for unlinking. The email cannot be changed                                                       |
 | 7.5.2 Users see and end their sessions                  | Not covered | A later idea in `SPEC.md`                                                                                              |

@@ -1,32 +1,17 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, startWith } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { Session } from '../session/session';
 
-const STATUS_TEXT = {
-  checking: 'Checking the API…',
-  up: 'The API is running.',
-  down: 'The API is not reachable.',
-};
-
-/** Phase 0 placeholder that shows the web app can reach the API. The auth pages replace it. */
+/** The first page after the login. Replace it with your application. */
 @Component({
   selector: 'app-home',
+  imports: [RouterLink],
   template: `
-    <h1>AuthTemplate</h1>
-    <p role="status">{{ statusText[apiStatus()] }}</p>
+    <h1>Welcome, {{ user()?.displayName }}</h1>
+    <p>You are logged in as {{ user()?.email }}. Your application starts here.</p>
+    <p><a routerLink="/profile">Go to your profile</a></p>
   `,
 })
 export class Home {
-  protected readonly statusText = STATUS_TEXT;
-  protected readonly apiStatus = toSignal(
-    inject(HttpClient)
-      .get('/api/health')
-      .pipe(
-        map(() => 'up' as const),
-        catchError(() => of('down' as const)),
-        startWith('checking' as const),
-      ),
-    { requireSync: true },
-  );
+  protected readonly user = inject(Session).user;
 }

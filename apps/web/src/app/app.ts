@@ -1,9 +1,99 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, type ElementRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map, pairwise } from 'rxjs';
+import { errorMessage } from './api/error-message';
+import { HasPermission } from './session/has-permission';
+import { Session } from './session/session';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
-  template: `<main><router-outlet /></main>`,
+  imports: [HasPermission, RouterLink, RouterLinkActive, RouterOutlet],
+  template: `
+    @if (session.unavailable()) {
+      <main>
+        <h1>AuthTemplate</h1>
+        <p class="error" role="alert">The server cannot be reached.</p>
+        <button type="button" (click)="reload()">Try again</button>
+      </main>
+    } @else {
+      <a class="skip" href="#main" (click)="skipToContent($event)">Skip to content</a>
+      <header>
+        <a routerLink="/" class="brand">AuthTemplate</a>
+        @if (session.user()) {
+          <nav aria-label="Main">
+            <a routerLink="/profile" routerLinkActive ariaCurrentWhenActive="page">Profile</a>
+            <a
+              *appHasPermission="'users:read'"
+              routerLink="/admin/users"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              >Users</a
+            >
+            <a
+              *appHasPermission="'roles:manage'"
+              routerLink="/admin/roles"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              >Roles</a
+            >
+            <a
+              *appHasPermission="'audit:read'"
+              routerLink="/admin/audit"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              >Audit log</a
+            >
+            <button type="button" class="secondary" (click)="logout()">Log out</button>
+          </nav>
+        }
+      </header>
+      <div role="alert">
+        @if (logoutError()) {
+          <p class="error banner">You are still logged in. {{ logoutError() }}</p>
+        }
+      </div>
+      <main #main id="main" tabindex="-1"><router-outlet /></main>
+    }
+  `,
 })
-export class App {}
+export class App {
+  protected readonly session = inject(Session);
+  protected readonly logoutError = signal('');
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+
+  constructor() {
+    // Without this, keyboard and screen reader users stay at the link they followed. A change
+    // behind the "?", such as another page of a list, keeps the focus.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        map(({ urlAfterRedirects }) => urlAfterRedirects.split(/[?#]/)[0]),
+        pairwise(),
+        filter(([before, after]) => before !== after),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.main()?.nativeElement.focus();
+      });
+  }
+
+  protected skipToContent(event: Event): void {
+    // The link alone would change the address.
+    event.preventDefault();
+    this.main()?.nativeElement.focus();
+  }
+
+  protected async logout(): Promise<void> {
+    this.logoutError.set('');
+    try {
+      await this.session.logout();
+    } catch (error) {
+      this.logoutError.set(errorMessage(error));
+    }
+  }
+
+  protected reload(): void {
+    location.reload();
+  }
+}

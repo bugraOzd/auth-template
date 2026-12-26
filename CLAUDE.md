@@ -60,6 +60,7 @@ MFA/TOTP, passkeys, SAML/enterprise SSO, multi-tenancy, a hosted service, mobile
 - `pnpm dev` : build and run everything via Docker Compose, with live reload
 - `pnpm test` : unit tests (API and web)
 - `pnpm test:e2e` : API e2e tests
+- `pnpm test:browser` : Playwright tests of the web app against the built API (`pnpm build` first)
 - `pnpm db:generate` : create the Prisma client (needed after install and after schema changes)
 - `pnpm db:migrate --name <change>` : create and apply a migration in development
 - `pnpm db:deploy` : apply existing migrations

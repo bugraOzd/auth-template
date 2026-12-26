@@ -37,6 +37,11 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Production checks | Besides placeholders, `http` origins and secrets with fewer than 8 different characters are refused | Catches settings that would make cookies or tokens unsafe |
 | Response headers | CSP `default-src 'none'` and `Cache-Control: no-store` on every answer of the API | It sends JSON and redirects only, often with personal data |
 | Vulnerable dependencies | `pnpm audit` fails CI from moderate severity on, also weekly. Fixes come as updates or overrides | Advisories appear without a change in the repository |
+| Who is logged in, for the web app | `GET /api/auth/me` returns the permissions and linked providers, `GET /api/auth/providers` the providers that are turned on. The web app uses them only to decide what to show | Two lists in two places would drift apart. The API checks every request anyway |
+| Refresh in several tabs | One tab refreshes at a time (Web Locks API), and asks first whether another one has done it. The API has no grace period | A grace period would also help a thief. Needs https or localhost, like the lock itself |
+| Login or logout in another tab | The other tabs load again | They would show the previous user while acting as the new one |
+| Opening a verification link | The page asks for a click. The token is removed from the address | Mail scanners that open links must not verify an address. Costs one click |
+| Password fields | One field with "show" instead of typing it twice | Allows password managers and pasting, and shows typing mistakes |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
@@ -60,7 +65,7 @@ Check current library versions before installing. Record exact versions in the R
 
 Every path starts with `/api`, in every environment.
 
-Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback, `DELETE /api/auth/google` and `DELETE /api/auth/github` (unlink).
+Auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/change-password`, `GET /api/auth/me`, `GET /api/auth/providers`, `GET /api/auth/google` + callback, `GET /api/auth/github` + callback, `DELETE /api/auth/google` and `DELETE /api/auth/github` (unlink).
 Users/RBAC (permission-protected): `GET /api/users`, `PATCH /api/users/:id`, `PUT /api/users/:id/roles`, `GET /api/roles`, `POST /api/roles`, `PUT /api/roles/:id/permissions`, `GET /api/audit`.
 Ops: `GET /api/health`. OpenAPI docs at `/api/docs` (disabled in production by default).
 
