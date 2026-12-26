@@ -66,9 +66,9 @@ export class AuthService {
   }
 
   /** Works with an expired access token too, as long as its signature is valid. */
-  async logout(accessToken: string): Promise<void> {
+  async logout(accessToken: string, client: ClientInfo): Promise<void> {
     const session = await this.accessTokens.verifyIgnoringExpiry(accessToken);
-    if (session) await this.refreshTokens.revokeFamily(session);
+    if (session) await this.refreshTokens.endSession(session, client);
   }
 
   async me({ userId }: Session): Promise<UserResponse> {

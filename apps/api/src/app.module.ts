@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AccessDeniedFilter } from './audit/access-denied.filter.js';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
@@ -16,6 +18,7 @@ import { UsersModule } from './users/users.module.js';
     ConfigModule,
     PrismaModule,
     ThrottlerModule.forRoot([{ limit: 100, ttl: 60_000 }]),
+    AuditModule,
     AuthModule,
     UsersModule,
     RolesModule,
@@ -27,6 +30,7 @@ import { UsersModule } from './users/users.module.js';
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_FILTER, useClass: AccessDeniedFilter },
   ],
 })
 export class AppModule {}

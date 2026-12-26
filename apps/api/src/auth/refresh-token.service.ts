@@ -93,11 +93,27 @@ export class RefreshTokenService {
     return current && this.replace(tx, current, client);
   }
 
-  /** Ends one session. */
-  async revokeFamily({ userId, familyId }: Session): Promise<void> {
+  /** Whether a session can still be used: not ended, not expired, and its user is active. */
+  async isActive({ userId, familyId }: Session): Promise<boolean> {
+    const token = await this.prisma.refreshToken.findFirst({
+      where: {
+        userId,
+        familyId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { isActive: true },
+      },
+      select: { id: true },
+    });
+    return token !== null;
+  }
+
+  /** Logout. Does nothing when the session has ended already. */
+  async endSession({ userId, familyId }: Session, client: ClientInfo): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
-      await this.revoke(tx, { familyId });
+      const ended = await this.revoke(tx, { familyId });
+      if (ended) await this.audit.record({ event: 'logout', userId, client }, tx);
     });
   }
 
@@ -110,14 +126,16 @@ export class RefreshTokenService {
     await this.revoke(tx, { userId, familyId: { not: exceptFamilyId } });
   }
 
+  /** Returns whether there was anything to revoke. */
   private async revoke(
     tx: Prisma.TransactionClient,
     where: Prisma.RefreshTokenWhereInput,
-  ): Promise<void> {
-    await tx.refreshToken.updateMany({
+  ): Promise<boolean> {
+    const { count } = await tx.refreshToken.updateMany({
       where: { ...where, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    return count > 0;
   }
 
   private async replace(

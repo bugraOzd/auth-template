@@ -35,6 +35,6 @@ import { SessionsModule } from './sessions.module.js';
     PasswordService,
     { provide: OAUTH_PROVIDERS, useValue: oauthProviders },
   ],
-  exports: [AccessTokenService],
+  exports: [AccessTokenService, SessionsModule],
 })
 export class AuthModule {}
