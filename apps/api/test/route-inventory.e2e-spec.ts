@@ -15,6 +15,7 @@ import { REQUIRED_PERMISSIONS, REQUIRED_ROLES } from '../src/roles/roles.decorat
 const EXPECTED = {
   'GET /auth/:provider': 'public',
   'GET /auth/:provider/callback': 'public',
+  'GET /auth/providers': 'public',
   'POST /auth/forgot-password': 'public',
   'POST /auth/login': 'public',
   'POST /auth/logout': 'public',

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { BackgroundTasks } from '../common/background-tasks.js';
 import { MailModule } from '../mail/mail.module.js';
+import { RolesModule } from '../roles/roles.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AccountMailService } from './account-mail.service.js';
@@ -20,7 +21,7 @@ import { PasswordService } from './password.service.js';
 import { SessionsModule } from './sessions.module.js';
 
 @Module({
-  imports: [AuditModule, MailModule, SessionsModule, UsersModule],
+  imports: [AuditModule, MailModule, RolesModule, SessionsModule, UsersModule],
   controllers: [AuthController, AccountController, OAuthController],
   providers: [
     AuthService,

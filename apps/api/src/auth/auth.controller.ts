@@ -19,18 +19,22 @@ import { CREDENTIALS_LIMIT, CurrentSession, Public } from './auth.decorators.js'
 import {
   type LoginDto,
   loginSchema,
+  type MeResponse,
   type MessageResponse,
+  type ProvidersResponse,
   type RegisterDto,
   registerSchema,
   type UserResponse,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { OAuthClient } from './oauth/oauth-client.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookies: AuthCookies,
+    private readonly oauth: OAuthClient,
   ) {}
 
   @Public()
@@ -91,7 +95,14 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@CurrentSession() session: Session): Promise<UserResponse> {
+  me(@CurrentSession() session: Session): Promise<MeResponse> {
     return this.auth.me(session);
+  }
+
+  /** Lets the login page show only the buttons that work. */
+  @Public()
+  @Get('providers')
+  providers(): ProvidersResponse {
+    return { providers: this.oauth.enabled };
   }
 }

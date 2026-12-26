@@ -3,10 +3,11 @@ import { AuditService } from '../audit/audit.service.js';
 import type { ClientInfo } from '../common/client-info.js';
 import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import type { User } from '../generated/prisma/client.js';
+import { AccessService } from '../roles/access.service.js';
 import { UsersService } from '../users/users.service.js';
 import { AccessTokenService, type Session } from './access-token.service.js';
 import { AccountMailService } from './account-mail.service.js';
-import type { LoginDto, RegisterDto, UserResponse } from './auth.dto.js';
+import type { LoginDto, MeResponse, RegisterDto, UserResponse } from './auth.dto.js';
 import { PasswordService } from './password.service.js';
 import { type IssuedToken, RefreshTokenService } from './refresh-token.service.js';
 
@@ -24,6 +25,7 @@ export class AuthService {
     private readonly accessTokens: AccessTokenService,
     private readonly refreshTokens: RefreshTokenService,
     private readonly mails: AccountMailService,
+    private readonly access: AccessService,
     private readonly audit: AuditService,
   ) {}
 
@@ -71,10 +73,16 @@ export class AuthService {
     if (session) await this.refreshTokens.endSession(session, client);
   }
 
-  async me({ userId }: Session): Promise<UserResponse> {
-    const user = await this.users.findActiveById(userId);
-    if (!user) throw new UnauthorizedException();
-    return toUserResponse(user);
+  async me({ userId }: Session): Promise<MeResponse> {
+    const user = await this.users.findActiveWithProviders(userId);
+    const access = user && (await this.access.load(userId));
+    if (!access) throw new UnauthorizedException();
+    return {
+      ...toUserResponse(user),
+      hasPassword: user.passwordHash !== null,
+      linkedProviders: user.oauthAccounts.map(({ provider }) => provider),
+      permissions: [...access.permissions].sort(),
+    };
   }
 
   /** The reason goes into the audit log only. The client always gets the same answer. */

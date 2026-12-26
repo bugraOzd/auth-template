@@ -79,6 +79,7 @@ describe('social login', () => {
       const { access, refresh } = tokensOf(response);
       const me = await api.me(access).expect(200);
       expect(me.body).toMatchObject({ email, displayName: 'Provider Name', emailVerified: true });
+      expect(me.body).toMatchObject({ hasPassword: false, linkedProviders: [name] });
       await api.refresh(refresh).expect(204);
       expect((await findUser(email))?.passwordHash).toBeNull();
       expect(await audit(email)).toEqual([
@@ -439,6 +440,7 @@ describe('without provider keys', () => {
         await api.get(name).expect(404);
         await api.get(`${name}/callback?code=x&state=y`).expect(404);
       }
+      expect((await api.get('providers').expect(200)).body).toEqual({ providers: [] });
       await api.signUp();
     } finally {
       await app.close();
@@ -451,6 +453,7 @@ describe('without provider keys', () => {
     try {
       const api = new ApiClient(app);
       await api.get('google').expect(404);
+      expect((await api.get('providers')).body).toEqual({ providers: ['github'] });
       const { host, pathname } = new URL(
         (await api.get('github').expect(302)).get('Location') ?? '',
       );

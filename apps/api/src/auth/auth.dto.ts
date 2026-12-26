@@ -12,7 +12,7 @@ const newPassword = z
   .string()
   .min(PASSWORD_MIN)
   .max(PASSWORD_MAX)
-  .refine((value) => !COMMON_PASSWORDS.has(value.toLowerCase()), 'is too common');
+  .refine((value) => !COMMON_PASSWORDS.has(value.toLowerCase()), 'This password is too common');
 
 export const registerSchema = z.strictObject({
   email,
@@ -55,4 +55,17 @@ export interface UserResponse {
   email: string;
   displayName: string;
   emailVerified: boolean;
+}
+
+/** What the web app needs to decide which parts to show. It is no protection: the guards are. */
+export interface MeResponse extends UserResponse {
+  hasPassword: boolean;
+  /** Providers the account is linked to, also those that are turned off now. */
+  linkedProviders: string[];
+  permissions: string[];
+}
+
+export interface ProvidersResponse {
+  /** The names of the login providers that have keys. */
+  providers: string[];
 }

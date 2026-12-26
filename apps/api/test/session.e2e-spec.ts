@@ -96,8 +96,24 @@ describe('sessions', () => {
     it('returns the logged-in user', async () => {
       const { access, email } = await api.signUp();
       const response = await api.me(access).expect(200);
-      expect(response.body).toMatchObject({ email, emailVerified: true });
-      expect(response.text).not.toContain('argon2');
+      expect(response.body).toEqual({
+        id: expect.any(String) as string,
+        email,
+        displayName: 'Test User',
+        emailVerified: true,
+        hasPassword: true,
+        linkedProviders: [],
+        permissions: [],
+      });
+    });
+
+    it('returns the current permissions of all roles', async () => {
+      const user = await api.signUpWithPermissions('users:read', 'audit:read');
+      const permissionsOf = async () =>
+        ((await api.me(user.access).expect(200)).body as { permissions: string[] }).permissions;
+      expect(await permissionsOf()).toEqual(['audit:read', 'users:read']);
+      await prisma.userRole.deleteMany({ where: { userId: user.id } });
+      expect(await permissionsOf()).toEqual([]);
     });
 
     it('rejects a missing, expired, wrongly signed or unsigned token', async () => {
