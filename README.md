@@ -4,7 +4,7 @@ A secure-by-default authentication and authorization template. Set your database
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 10 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 9 are built: the API and the web app have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
