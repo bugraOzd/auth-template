@@ -25,12 +25,18 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | One account per provider | A user has at most one Google and one GitHub account. Another one with the same email is refused | An address can be given to a new person. Unlinking is unambiguous |
 | Unlinking | Refused while it is the last way to log in | Nobody can lock themselves out |
 | RBAC | Users have roles; roles have permissions (`resource:action`); guard checks permissions | Flexible, simple |
+| When an access token ends | After 15 minutes, or as soon as its session has ended. The guard looks the session up on every route that is not public | Otherwise a copied token would work for up to 15 minutes after logout, a password reset or detected reuse. Costs one query per request |
 | Where permissions are read | From the database on every route that needs one, not from the access token | A removed role or a deactivated user is refused on the next request. Costs a few small queries on those routes |
 | Who may change roles | Besides the permission for the route, a user must have everything that they hand out, take away, or that the user they change has. Only an admin can do this with the admin role | Otherwise `roles:manage` alone would be enough to become an admin |
 | Admin role | Always has every permission and cannot be changed. The last admin who is active and verified cannot be demoted or deactivated | Nobody can lock everyone out |
 | Default role | Every active user has the role `user` without a row in `UserRole` | Registration does not depend on the seed and does no extra work for a free email |
 | Roles for unverified accounts | Refused | Someone else may have registered the address |
 | First admin | The seed creates the account of `SEED_ADMIN_EMAIL` without a password; the owner sets one through the password reset. An existing account becomes admin only if it is active and verified. Does nothing once an admin can log in | No password in the configuration, and registering the address first gains nothing |
+| Refused requests | A 403 for a logged-in user is written to the audit log, with the route pattern and not the URL | Shows attempts to get more rights. A URL could contain something private |
+| Log redaction | The logger masks what looks like a secret, a token or an email | Safety net for messages of libraries. Code must still not log them |
+| Production checks | Besides placeholders, `http` origins and secrets with fewer than 8 different characters are refused | Catches settings that would make cookies or tokens unsafe |
+| Response headers | CSP `default-src 'none'` and `Cache-Control: no-store` on every answer of the API | It sends JSON and redirects only, often with personal data |
+| Vulnerable dependencies | `pnpm audit` fails CI from moderate severity on, also weekly. Fixes come as updates or overrides | Advisories appear without a change in the repository |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
