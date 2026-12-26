@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
-import { Controller, Get, type INestApplication } from '@nestjs/common';
+import { Controller, Get, type INestApplication, Logger } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditService } from '../src/audit/audit.service.js';
 import { Public } from '../src/auth/auth.decorators.js';
@@ -190,10 +190,13 @@ describe('access control', () => {
     it('still answers 403 when the row cannot be written', async () => {
       const user = await api.signUp();
       const record = vi.spyOn(app.get(AuditService), 'record').mockRejectedValue(new Error('down'));
+      const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
       try {
         await api.send('get', 'users', user).expect(403);
         expect(record).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledWith('Could not record a refused request (Error)');
       } finally {
+        log.mockRestore();
         record.mockRestore();
       }
     });
