@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # For the changed files
       # Reads the pnpm version from package.json
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -56,13 +57,25 @@ jobs:
       - run: pnpm build
       # Without --with-deps: the runner has the libraries, and the Ubuntu mirrors can be very slow.
       - run: pnpm --filter ./e2e exec playwright install chromium
-      - run: pnpm test:browser
-      - run: pnpm test:browser
-        env:
-          WEB_APP: web-react
+      # A pull request that changes only one web app skips the browser tests of the other one. On
+      # main, both run.
+      - name: Choose the web apps for the browser tests
+        id: web
+        shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node packages/cli/scripts/changed-web-apps.ts | tee -a "$GITHUB_OUTPUT"
+          else
+            echo 'folders=web web-react' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the browser tests
+        run: |
+          for app in ${{ steps.web.outputs.folders }}; do
+            WEB_APP="$app" pnpm test:browser
+          done
       - name: Run the browser tests again, against nginx with its Content-Security-Policy
         run: |
-          for app in web web-react; do
+          for app in ${{ steps.web.outputs.folders }}; do
             docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
             WEB_APP="$app" pnpm test:browser
           done

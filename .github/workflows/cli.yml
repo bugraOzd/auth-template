@@ -1,7 +1,10 @@
 name: CLI
 
-# Not on pushes to main, because the merged pull request has run the same.
+# A pull request that changes only one web app tests the projects with that one. After the merge, main
+# tests those with the other one. If the pull request has tested both, main runs nothing.
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -9,20 +12,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: cli-${{ github.ref }}
+  # Each commit on main on its own, because each may leave out something else.
+  group: cli-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.web.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # For the changed files
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Choose the web apps
+        id: web
+        shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) node packages/cli/scripts/changed-web-apps.ts ;;
+            push) node packages/cli/scripts/changed-web-apps.ts --rest ;;
+            *) echo 'apps=["angular","react"]' ;;
+          esac | tee -a "$GITHUB_OUTPUT"
+
   # Creates a project for each combination and runs the project's own checks. The kind of mail
   # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
   project:
+    needs: web
+    if: needs.web.outputs.apps != '[]'
     name: ${{ matrix.web }} ${{ matrix.providers }} ${{ matrix.admin-ui }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        web: [angular, react]
+        web: ${{ fromJSON(needs.web.outputs.apps) }}
         providers: ['google,github', google, github, none]
         admin-ui: [--admin-ui, --no-admin-ui]
     services:
@@ -95,6 +124,7 @@ jobs:
           pnpm test:browser
 
   start:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
