@@ -19,7 +19,14 @@
           "options": {
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
-            "styles": ["src/styles.css"]
+            "assets": [
+              {
+                "glob": "{logo.svg,color-scheme.js}",
+                "input": "src/theme",
+                "output": "theme"
+              }
+            ],
+            "styles": ["src/theme/theme.css", "src/styles.css"]
           },
           "configurations": {
             "production": {

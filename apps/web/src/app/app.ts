@@ -5,21 +5,26 @@ import { filter, map, pairwise } from 'rxjs';
 import { errorMessage } from './api/error-message';
 import { HasPermission } from './session/has-permission';
 import { Session } from './session/session';
+import { APP_NAME } from './ui/app-name';
+import { ColorSchemeSetting } from './ui/color-scheme-setting';
 
 @Component({
   selector: 'app-root',
-  imports: [HasPermission, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [HasPermission, ColorSchemeSetting, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     @if (session.unavailable()) {
       <main>
-        <h1>AuthTemplate</h1>
+        <h1>{{ appName }}</h1>
         <p class="error" role="alert">The server cannot be reached.</p>
         <button type="button" (click)="reload()">Try again</button>
       </main>
     } @else {
       <a class="skip" href="#main" (click)="skipToContent($event)">Skip to content</a>
       <header>
-        <a routerLink="/" class="brand">AuthTemplate</a>
+        <a routerLink="/" class="brand">
+          <img src="theme/logo.svg" alt="" />
+          {{ appName }}
+        </a>
         @if (session.user()) {
           <nav aria-label="Main">
             <a routerLink="/profile" routerLinkActive ariaCurrentWhenActive="page">Profile</a>
@@ -54,10 +59,12 @@ import { Session } from './session/session';
         }
       </div>
       <main #main id="main" tabindex="-1"><router-outlet /></main>
+      <footer><app-color-scheme-setting /></footer>
     }
   `,
 })
 export class App {
+  protected readonly appName = APP_NAME;
   protected readonly session = inject(Session);
   protected readonly logoutError = signal('');
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');

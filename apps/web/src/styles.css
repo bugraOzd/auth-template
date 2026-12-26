@@ -1,16 +1,5 @@
 :root {
-  color-scheme: light dark;
-  --text: light-dark(#1c2024, #edeef0);
-  --muted: light-dark(#5b6470, #a8b0ba);
-  --background: light-dark(#ffffff, #14171a);
-  --raised: light-dark(#f4f5f7, #1e2226);
-  --border: light-dark(#7c8590, #7c8590);
-  --line: light-dark(#dcdfe4, #333940);
-  --accent: light-dark(#0b57b7, #8ab8ff);
-  --on-accent: light-dark(#ffffff, #0c1a2e);
-  --error: light-dark(#b3261e, #ffb4ab);
-
-  font-family: system-ui, sans-serif;
+  font-family: var(--font);
   line-height: 1.5;
   color: var(--text);
   background: var(--background);
@@ -22,6 +11,12 @@
 
 body {
   margin: 0;
+}
+
+app-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 :focus-visible {
@@ -62,7 +57,15 @@ header a[aria-current] {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-heading);
   font-weight: 700;
+}
+
+.brand img {
+  height: 1.75rem;
 }
 
 .skip {
@@ -78,6 +81,8 @@ header a[aria-current] {
 }
 
 main {
+  flex: 1;
+  width: 100%;
   max-width: 24rem;
   margin: 0 auto;
   padding: 2rem 1rem 4rem;
@@ -90,6 +95,31 @@ main:focus {
 
 main:has(.table) {
   max-width: 72rem;
+}
+
+footer {
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+footer label {
+  margin-right: 0.5rem;
+  font-weight: 400;
+}
+
+select {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  font: inherit;
+  color: inherit;
+  background: var(--background);
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading);
 }
 
 h1 {
