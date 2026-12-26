@@ -1,0 +1,41 @@
+import { createEnv } from './env-file.ts';
+import { keepProviders, removeAdminUi, useMailServer } from './features.ts';
+import type { Options } from './options.ts';
+import { type Files, Project } from './project.ts';
+import { createReadme } from './readme.ts';
+
+const OPEN_QUESTIONS_URL =
+  'https://github.com/bugraOzd/auth-template/blob/main/docs/OPEN_QUESTIONS.md';
+
+/** Turns the files of the template into those of a project. Touches neither disk nor network. */
+export function generate(template: Files, options: Options): Files {
+  const project = new Project(template);
+
+  if (options.smtp) useMailServer(project, options.smtp);
+  if (!options.adminUi) removeAdminUi(project);
+  keepProviders(project, options.providers);
+
+  const title = titleOf(options.name);
+  project.removeLines('.prettierignore', 'CLAUDE.md', 1);
+  project.removeLines('.prettierignore', 'SPEC.md', 1);
+  project.replaceEverywhere('AuthTemplate', title);
+  project.replaceEverywhere('auth-template', options.name);
+  // The user and the name of the database
+  project.replaceEverywhere('authtemplate', 'app');
+  // After the renaming, because these link to the template.
+  project.replaceEverywhere('](OPEN_QUESTIONS.md', `](${OPEN_QUESTIONS_URL}`);
+  project.replace('docs/SECURITY.md', ']: OPEN_QUESTIONS.md', `]: ${OPEN_QUESTIONS_URL}`);
+  project.write('README.md', createReadme(project.read('README.md'), title, options));
+
+  project.write('.env', createEnv(project.read('.env.example'), options));
+  return project.files;
+}
+
+/** `my-app` becomes `My App`. */
+function titleOf(name: string): string {
+  return name
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
