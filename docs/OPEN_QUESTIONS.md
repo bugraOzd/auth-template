@@ -98,15 +98,7 @@ Rows contain IPs and user agents, which are personal data in many countries, and
 
 **Today:** kept forever, protected only by the API having no route that changes them.
 
-## 15. Which phase adds the OpenAPI docs?
-
-`SPEC.md` lists `/api/docs`, off in production, but no phase contains it.
-
-Recommendation: phase 7, together with the other docs.
-
-**Today:** not built.
-
-## 16. Should the cookies get the `__Secure-` name prefix?
+## 15. Should the cookies get the `__Secure-` name prefix?
 
 Browsers accept a cookie with this prefix only over https. Without it, someone who can answer http requests for the domain or a subdomain could plant a cookie of the same name. HSTS prevents most of this after the first visit. ASVS 3.3.1 asks for the prefix at level 1. Local development over http would need other names, because not every browser accepts the prefix there.
 

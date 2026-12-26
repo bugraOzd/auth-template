@@ -18,6 +18,7 @@ Built, with e2e tests:
 - httpOnly cookie sessions with refresh-token rotation and reuse detection
 - Authentication required on every route that does not opt out
 - Role-based access control: roles with permissions, admin endpoints for users, roles and the audit log
+- OpenAPI docs of every route, off in production by default
 - Rate limiting, secure headers, CORS for one origin, CSRF header check, input validation
 - Log output with secrets and emails masked by pattern
 - Audit rows for logins, logouts, refused requests, refresh-token reuse, email verification, password changes, linked or unlinked providers, role changes, and activated or deactivated users
@@ -49,7 +50,7 @@ docker compose exec api pnpm run db:deploy
 docker compose exec api pnpm run db:seed
 ```
 
-Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025, where all mails arrive. To log in as the first admin, set `SEED_ADMIN_EMAIL` before the seed and use "Forgot your password?" with that address. The API answers at http://localhost:3000/api/health.
+Then open the web app at http://localhost:4200 and the mail catcher at http://localhost:8025, where all mails arrive. To log in as the first admin, set `SEED_ADMIN_EMAIL` before the seed and use "Forgot your password?" with that address. The API answers at http://localhost:3000/api/health, and http://localhost:3000/api/docs describes every route, see [API](#api).
 
 For live reload, install Node.js and pnpm, then run `pnpm dev`. After `pnpm install` and `pnpm db:generate` (creates the Prisma client), `pnpm lint`, `pnpm typecheck` and `pnpm build` also work outside Docker. If the pnpm on your machine fails to switch to the pinned version, use `npx pnpm@12.30.1` instead of `pnpm`.
 
@@ -71,11 +72,16 @@ All variables are validated at startup. Those for features that are not built ye
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login, see [Social login](#social-login) |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub login, see [Social login](#social-login) |
 | `REQUIRE_EMAIL_VERIFICATION` | Defaults to `true`: login needs a verified email. With `false`, registering and then logging in shows whether an address was free |
+| `API_DOCS_ENABLED` | Optional. The [API docs](#api) at `/api/docs`. Off by default in production, on elsewhere |
 | `SEED_ADMIN_EMAIL` | First admin account, see [Roles and permissions](#roles-and-permissions) |
 
 The API refuses to start in production if a required secret is missing or still a placeholder, or if `JWT_ACCESS_SECRET` has fewer than 8 different characters.
 
 ## API
+
+With the stack running, http://localhost:3000/api/docs shows every route in Swagger UI and can send requests. Log in there with `POST /api/auth/login`, or in the web app: both use the same cookies. The page fills in the `X-Requested-With` header. The OpenAPI document for other tools is at `/api/docs-json`.
+
+The docs come from the code: `validated(schema)` checks a request and describes it, `@Answer()` sets the status and describes the answer, and `@Public()` and `@RequirePermissions()` say who can use a route. `test/api-docs.e2e-spec.ts` fails when a route is missing, and compares the described answers of the main routes with real ones. Set `API_DOCS_ENABLED=true` to serve the docs in production. They have no login and no rate limit.
 
 State-changing requests need an `X-Requested-With` header with any value.
 
