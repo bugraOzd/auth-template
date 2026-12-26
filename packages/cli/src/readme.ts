@@ -16,13 +16,13 @@ function sectionOf(readme: string, heading: string): string {
   return readme.slice(start + 1, end < 0 ? undefined : end + 1).trimEnd() + '\n';
 }
 
-function introduction(title: string, { smtp, adminUi }: Options): string {
+function introduction(title: string, { web, smtp, adminUi }: Options): string {
   const mails = smtp
     ? 'Follow the link in the mail that you get. If none arrives, check the `SMTP_*` settings in `.env`, and `docker compose logs api`.'
     : 'Open http://localhost:8025, where all mails arrive, and follow the link in the mail.';
   return `# ${title}
 
-A NestJS API and an Angular app with registration, login, email verification, password reset and roles. Made from [AuthTemplate](https://github.com/bugraOzd/auth-template).
+A NestJS API and ${web === 'react' ? 'a React' : 'an Angular'} app with registration, login, email verification, password reset and roles. Made from [AuthTemplate](https://github.com/bugraOzd/auth-template).
 
 ## Start
 

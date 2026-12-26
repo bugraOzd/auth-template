@@ -31,11 +31,12 @@ describe('flags', () => {
 
   it('set every option', async () => {
     const args =
-      'work/shop --providers github --mail smtp --smtp-host mail.example.org --smtp-port 465 --mail-from a@example.org --no-admin-ui --admin-email b@example.org';
+      'work/shop --web react --providers github --mail smtp --smtp-host mail.example.org --smtp-port 465 --mail-from a@example.org --no-admin-ui --admin-email b@example.org';
     expect(await complete(args.split(' '))).toEqual({
       directory: 'work/shop',
       options: {
         name: 'shop',
+        web: 'react',
         providers: ['github'],
         smtp: { host: 'mail.example.org', port: 465 },
         mailFrom: 'a@example.org',
@@ -55,6 +56,7 @@ describe('flags', () => {
 
   it.each([
     '--unknown',
+    '--web vue',
     '--providers gitlab',
     '--providers google,none',
     '--mail resend',
@@ -97,28 +99,49 @@ describe('projectName', () => {
 
 describe('questions', () => {
   it('accept the defaults with Enter', async () => {
-    const { directory, options } = await answer([], ['', '', '', '', '', '', '']);
+    const { directory, options } = await answer([], ['', '', '', '', '', '', '', '']);
     expect({ directory, options }).toEqual({ directory: 'my-app', options: DEFAULTS });
   });
 
   it('are not asked for what a flag already says', async () => {
     const { options, questions } = await answer(
-      ['shop', '--providers', 'none', '--mail', 'mailpit', '--mail-from', 'a@example.org'],
+      [
+        'shop',
+        '--web',
+        'react',
+        '--providers',
+        'none',
+        '--mail',
+        'mailpit',
+        '--mail-from',
+        'a@example.org',
+      ],
       ['no', 'me@example.org'],
     );
-    expect(options).toMatchObject({ name: 'shop', adminUi: false, adminEmail: 'me@example.org' });
+    expect(options).toMatchObject({
+      name: 'shop',
+      web: 'react',
+      adminUi: false,
+      adminEmail: 'me@example.org',
+    });
     expect(questions).toHaveLength(2);
   });
 
   it('come again after an answer that cannot be used', async () => {
     const { options, said } = await answer(
       ['shop', '--no-admin-ui', '--mail-from', 'a@example.org'],
-      ['maybe', 'n', 'Y', 'smtp', '', 'mail.example.org', '99999', '', ''],
+      ['vue', 'React', 'maybe', 'n', 'Y', 'smtp', '', 'mail.example.org', '99999', '', ''],
     );
     expect(options).toMatchObject({
+      web: 'react',
       providers: ['github'],
       smtp: { host: 'mail.example.org', port: 587 },
     });
-    expect(said).toEqual(['Answer yes or no', '"" is not a host name', '"99999" is not a port']);
+    expect(said).toEqual([
+      'Unknown web app "vue". Use angular or react',
+      'Answer yes or no',
+      '"" is not a host name',
+      '"99999" is not a port',
+    ]);
   });
 });

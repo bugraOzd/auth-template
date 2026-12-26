@@ -1,6 +1,6 @@
 # create-auth-starter
 
-Creates a project with a NestJS API and an Angular app that have registration, login, email verification, password reset, social login, sessions in httpOnly cookies, roles and an audit log. It is made from [AuthTemplate](https://github.com/bugraOzd/auth-template), which documents the design and its limits.
+Creates a project with a NestJS API and an Angular or React app that have registration, login, email verification, password reset, social login, sessions in httpOnly cookies, roles and an audit log. It is made from [AuthTemplate](https://github.com/bugraOzd/auth-template), which documents the design and its limits.
 
 ```bash
 npx create-auth-starter my-app
@@ -14,6 +14,7 @@ It asks for everything that no flag answers. `--yes` uses the defaults instead.
 
 | Flag | Default | |
 |---|---|---|
+| `--web angular` or `react` | `angular` | The web app |
 | `--providers google,github` | both | Login providers, or `none` |
 | `--mail mailpit` or `smtp` | `mailpit` | Mailpit shows the mails on your machine and sends none |
 | `--smtp-host`, `--smtp-port` | port 587 | The mail server, for `--mail smtp` |
@@ -28,6 +29,7 @@ It asks for everything that no flag answers. `--yes` uses the defaults instead.
 
 ## What is left out
 
+- **The other web app:** its code, tests and packages. The chosen one is always in `apps/web`.
 - **A login provider:** its code, tests, settings and packages. The code that all providers share stays, also with `none`, so that you can add one later. Without a provider, its routes answer 404.
 - **The admin pages:** the pages and their tests. The API keeps its routes for users, roles and the audit log.
 - **Mailpit, with `--mail smtp`:** the container of the local environment. The tests of the project still use one.

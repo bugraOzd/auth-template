@@ -5,6 +5,7 @@ import {
   parseHost,
   parseMail,
   parsePort,
+  parseWebApp,
   projectName,
   type Provider,
   PROVIDERS,
@@ -50,6 +51,9 @@ export async function completeOptions(
     }));
   const name = projectName(directory);
 
+  const web =
+    flags.web ?? (await question('Web app: "angular" or "react"?', 'angular', parseWebApp));
+
   let providers = flags.providers;
   if (!providers) {
     providers = [];
@@ -88,7 +92,7 @@ export async function completeOptions(
       (value) => (value ? parseEmail(value) : null),
     ));
 
-  return { directory, options: { name, providers, smtp, mailFrom, adminUi, adminEmail } };
+  return { directory, options: { name, web, providers, smtp, mailFrom, adminUi, adminEmail } };
 }
 
 function parseYesNo(value: string): boolean {

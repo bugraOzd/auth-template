@@ -31,11 +31,28 @@ export class Project {
     for (const file of paths) this.files.delete(file);
   }
 
+  /** Moves a folder. Both paths end with `/`. */
+  rename(from: string, to: string): void {
+    const moved = [...this.files].filter(([path]) => path.startsWith(from));
+    this.remove(from);
+    for (const [path, content] of moved) this.files.set(to + path.slice(from.length), content);
+  }
+
   /** Replaces a text that occurs exactly once. */
   replace(path: string, from: string, to: string): void {
     const parts = this.read(path).split(from);
     if (parts.length !== 2) this.fail(path, from, 1, parts.length - 1);
     this.write(path, parts.join(to));
+  }
+
+  /** Replaces a text that occurs at least once. */
+  replaceAll(path: string, from: string, to: string): void {
+    const text = this.read(path);
+    if (!text.includes(from)) this.fail(path, from, 1, 0);
+    this.write(
+      path,
+      text.replaceAll(from, () => to),
+    );
   }
 
   /** Removes every line that contains the text. There must be exactly `count`. */

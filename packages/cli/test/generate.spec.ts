@@ -3,7 +3,7 @@ import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { collectTemplate } from '../scripts/template-files.ts';
 import { generate } from '../src/generate.ts';
-import type { Options } from '../src/options.ts';
+import { type Options, WEB_APPS } from '../src/options.ts';
 import { type Files, Project } from '../src/project.ts';
 import { COMBINATIONS, DEFAULTS } from './combinations.ts';
 
@@ -25,6 +25,7 @@ describe('the template', () => {
     expect(paths).not.toContain('SPEC.md');
     expect(paths).not.toContain('CONTRIBUTING.md');
     expect(paths).not.toContain('docs/ai-setup.md');
+    expect(paths).not.toContain('docs/add-to-react-app.md');
     expect(paths.filter((path) => /ISSUE_TEMPLATE|images|screenshots/.test(path))).toEqual([]);
     expect(paths.filter((path) => path.startsWith('packages/'))).toEqual([]);
     expect(text(template, 'pnpm-lock.yaml')).not.toContain('packages/cli');
@@ -52,9 +53,28 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     }
   });
 
+  it('has the chosen web app in apps/web, and nothing of the other one', () => {
+    const paths = [...files.keys()].filter((path) => path.startsWith('apps/'));
+    expect(new Set(paths.map((path) => path.split('/')[1]))).toEqual(new Set(['api', 'web']));
+    expect(files.has('apps/web/angular.json')).toBe(options.web === 'angular');
+    expect(files.has('apps/web/vite.config.ts')).toBe(options.web === 'react');
+    expect(filesWith(files, /WEB_APP|web-react|^### (Angular|React)$/m)).toEqual([]);
+
+    const other =
+      options.web === 'react'
+        ? /@angular|angular-eslint|\.angular/
+        : /react-router|react-hooks|react-dom|plugin-react|\.tsx/;
+    // The Prisma CLI also depends on React.
+    expect(filesWith(files, other).filter((path) => path !== 'pnpm-lock.yaml')).toEqual([]);
+    const lockfile = text(files, 'pnpm-lock.yaml');
+    expect(lockfile.includes("'@angular/core@")).toBe(options.web === 'angular');
+    expect(lockfile.includes('  react-router@')).toBe(options.web === 'react');
+  });
+
   it('has the admin pages only if they were chosen', () => {
     const found = filesWith(files, /admin\/(users|roles|audit)|admin-routes|app-pager|app-dialog/);
-    if (options.adminUi) expect(found).toContain('apps/web/src/app/app.routes.ts');
+    const routes = { angular: 'src/app/app.routes.ts', react: 'src/auth/routes.tsx' };
+    if (options.adminUi) expect(found).toContain(`apps/web/${routes[options.web]}`);
     else expect(found).toEqual([]);
     // The API is the same either way.
     expect(files.has('apps/api/src/users/users.controller.ts')).toBe(true);
@@ -73,10 +93,11 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
   });
 
   it('has the name of the project everywhere', () => {
+    const index = options.web === 'react' ? 'apps/web/index.html' : 'apps/web/src/index.html';
     expect(JSON.parse(text(files, 'package.json'))).toMatchObject({ name: 'my-app' });
     expect(text(files, 'compose.yaml')).toContain('\nname: my-app\n');
     expect(text(files, 'compose.production.yaml')).toContain('\nname: my-app-production\n');
-    expect(text(files, 'apps/web/src/index.html')).toContain('<title>My App</title>');
+    expect(text(files, index)).toContain('<title>My App</title>');
     // Only links to the template are left.
     const link = /\[AuthTemplate\]|bugraOzd\/auth-template/g;
     for (const path of filesWith(files, /auth-?template/i)) {
@@ -118,7 +139,9 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     }
 
     // The guide also names the files that it adds, so only the instructions are checked.
-    const paths = [...instructions.matchAll(/`(apps\/[^`]+)`/g)].map(([, path = '']) => path);
+    const paths = [...instructions.matchAll(/`((?:apps|theme|e2e)\b[^`]*)`/g)].map(
+      ([, path = '']) => path,
+    );
     expect(paths.length).toBeGreaterThan(8);
     for (const path of paths) {
       const exists = [...files.keys()].some((file) => file === path || file.startsWith(`${path}/`));
@@ -138,9 +161,9 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
 });
 
 // So the tests of a project need to run only once for both kinds of mail provider.
-it('changes no code of the apps for a mail server', () => {
-  const mailpit = create();
-  const smtp = create({ smtp: { host: 'smtp.example.com', port: 587 } });
+it.each(WEB_APPS)('changes no code of the apps for a mail server (%s)', (web) => {
+  const mailpit = create({ web });
+  const smtp = create({ web, smtp: { host: 'smtp.example.com', port: 587 } });
   const changed = [...mailpit.keys()].filter(
     (path) => !smtp.get(path)?.equals(mailpit.get(path) ?? Buffer.alloc(0)),
   );

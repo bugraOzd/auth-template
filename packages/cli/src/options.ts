@@ -4,6 +4,9 @@ import { parseArgs } from 'node:util';
 export const PROVIDERS = ['google', 'github'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
+export const WEB_APPS = ['angular', 'react'] as const;
+export type WebApp = (typeof WEB_APPS)[number];
+
 export interface SmtpServer {
   host: string;
   port: number;
@@ -12,6 +15,7 @@ export interface SmtpServer {
 export interface Options {
   /** Used for the packages, the containers and, as a title, in the pages. */
   name: string;
+  web: WebApp;
   providers: readonly Provider[];
   /** Null sends all mails of the local environment to Mailpit, which only shows them. */
   smtp: SmtpServer | null;
@@ -23,6 +27,7 @@ export interface Options {
 /** What the command line says. Undefined where it says nothing. */
 export interface Flags {
   directory?: string | undefined;
+  web?: WebApp | undefined;
   providers?: Provider[] | undefined;
   mail?: 'mailpit' | 'smtp' | undefined;
   smtpHost?: string | undefined;
@@ -36,11 +41,12 @@ export interface Flags {
   version: boolean;
 }
 
-export const HELP = `Creates a project with a NestJS API and an Angular app that have registration, login,
-email verification, password reset, social login and roles.
+export const HELP = `Creates a project with a NestJS API and an Angular or React app that have registration,
+login, email verification, password reset, social login and roles.
 
 Usage: create-auth-starter [directory] [options]
 
+  --web <framework>      angular or react
   --providers <list>     Login providers: google, github, both separated by a comma, or none
   --mail <kind>          mailpit (shows mails on your machine, sends none) or smtp
   --smtp-host <host>     Mail server, for --mail smtp
@@ -66,6 +72,7 @@ export function parseFlags(args: string[]): Flags {
   }
   const flags: Flags = {
     directory: positionals[0],
+    web: map(values.web, parseWebApp),
     providers: map(values.providers, parseProviders),
     mail: map(values.mail, parseMail),
     smtpHost: map(values['smtp-host'], parseHost),
@@ -91,6 +98,7 @@ function parse(args: string[]) {
       allowPositionals: true,
       allowNegative: true,
       options: {
+        web: { type: 'string' },
         providers: { type: 'string' },
         mail: { type: 'string' },
         'smtp-host': { type: 'string' },
@@ -111,6 +119,12 @@ function parse(args: string[]) {
 
 const map = <T>(value: string | undefined, parser: (value: string) => T): T | undefined =>
   value === undefined ? undefined : parser(value);
+
+export function parseWebApp(value: string): WebApp {
+  const web = WEB_APPS.find((name) => name === value.trim().toLowerCase());
+  if (web) return web;
+  throw new UsageError(`Unknown web app "${value}". Use angular or react`);
+}
 
 export function parseProviders(value: string): Provider[] {
   const names = value.split(',').map((name) => name.trim().toLowerCase());
