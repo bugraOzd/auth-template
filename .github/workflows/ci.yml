@@ -14,12 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A pull request runs what its changes can affect. A merge into main runs everything, unless it
-  # changes only documents. packages/cli/scripts/changed-checks.ts has the rules.
+  # A pull request runs what its changes can affect. A merge into main runs nothing if the pull
+  # request has tested the same code, and otherwise everything, or little if it changes only
+  # documents. packages/cli/scripts/changed-checks.ts has the rules.
   changes:
+    permissions:
+      contents: read
+      actions: read # To look for the run of the pull request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      format: ${{ steps.changes.outputs.format }}
       code: ${{ steps.changes.outputs.code }}
       api-tests: ${{ steps.changes.outputs.api-tests }}
       build: ${{ steps.changes.outputs.build }}
@@ -40,6 +45,7 @@ jobs:
         shell: bash # Unlike the default, stops when the script in front of `tee` fails
         env:
           BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           case "$GITHUB_EVENT_NAME" in
             pull_request) mode= ;;
@@ -49,6 +55,7 @@ jobs:
 
   checks:
     needs: changes
+    if: needs.changes.outputs.format == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:

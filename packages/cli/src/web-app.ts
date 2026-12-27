@@ -76,7 +76,7 @@ function removeChoice(project: Project): void {
   project.cut(ci, '  # A pull request runs what its changes', '  checks:\n');
   project.removeLines(ci, 'needs: changes', 3);
   project.replace(ci, 'pnpm ${{ needs.changes.outputs.build }} run build', 'pnpm build');
-  project.removeLines(ci, ' if: needs.changes.outputs.', 10);
+  project.removeLines(ci, ' if: needs.changes.outputs.', 11);
   project.write(ci, `${project.read(ci)}<end>`);
   project.cut(ci, '\n  # The one check of this workflow', '<end>');
   project.replace(ci, '<end>', '');

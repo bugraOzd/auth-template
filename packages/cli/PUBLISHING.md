@@ -37,7 +37,7 @@ The name was free on 26 December 2026. npm only decides when publishing, and it 
    npx pnpm@12.30.1 install --frozen-lockfile
    ```
 
-3. Test all 16 kinds of projects, because a change of only the API tests 4 of them. On GitHub, open "Actions", "CLI", "Run workflow" and choose `main`. Continue when it has passed. From the command line, `gh workflow run cli.yml --ref main` does the same.
+3. Test all 16 kinds of projects, because pull requests only check their files. On GitHub, open "Actions", "CLI", "Run workflow" and choose `main` and `all`. Continue when it has passed. From the command line, `gh workflow run cli.yml --ref main --field projects=all` does the same.
 4. Log in and look at what would be published. `npm publish` builds the package first, also with `--dry-run` (`prepack`).
 
    ```bash

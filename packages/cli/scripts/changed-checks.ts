@@ -1,29 +1,25 @@
 // Prints which checks the CI has to run, as outputs of a step in GitHub Actions:
 //   (nothing)  a pull request: what its changes can affect
-//   --main     a merge into main: everything, or only the small checks if it changes only documents
-//   --rest     a merge into main: what its pull request has not run, or nothing for documents
-//   --all      everything
+//   --main     a push to main: nothing if the pull request has tested the same code. Otherwise
+//              everything, or only the small checks for documents
 import { execFileSync } from 'node:child_process';
 import { type WebApp, WEB_APPS } from '../src/options.ts';
 import { isTemplateFile } from './template-files.ts';
 
 const FOLDERS: Record<WebApp, string> = { angular: 'web', react: 'web-react' };
 
-/** The format check is not listed, because it always runs. */
 type Check =
+  | 'format'
   | 'code' // lint, types and all unit tests, some of which read files of other packages
   | 'api-tests'
   | 'compose' // compose.yaml, with the Angular app
   | 'production' // compose.production.yaml, with the Angular app
   | 'project-files' // unit tests of the CLI, and the format of the files in created projects
-  | 'start' // compose.yaml of a created project, with the React app
   | `build:${string}`
   | `browser:${WebApp}` // against the dev server
-  | `image:${WebApp}` // the browser tests against nginx
-  | `project:${WebApp}` // the checks of created projects, with and without admin pages
-  | 'project:api'; // only one project for each choice of login providers
+  | `image:${WebApp}`; // the browser tests against nginx
 
-const forEachApp = (...checks: ('browser' | 'image' | 'project')[]): Check[] =>
+const forEachApp = (...checks: ('browser' | 'image')[]): Check[] =>
   WEB_APPS.flatMap((app) => checks.map((check): Check => `${check}:${app}`));
 
 const webApp = (app: WebApp): Check[] => [
@@ -31,20 +27,20 @@ const webApp = (app: WebApp): Check[] => [
   `build:apps/${FOLDERS[app]}`,
   `browser:${app}`,
   `image:${app}`,
-  `project:${app}`,
+  'project-files',
 ];
 
 const ALL: readonly Check[] = [
+  'format',
   'code',
   'api-tests',
   'compose',
   'production',
   'project-files',
-  'start',
   'build:apps/api',
   'build:packages/cli',
   ...WEB_APPS.map((app): Check => `build:apps/${FOLDERS[app]}`),
-  ...forEachApp('browser', 'image', 'project'),
+  ...forEachApp('browser', 'image'),
 ];
 
 /** The first match counts. A folder ends with `/`. A path without a match needs all checks. */
@@ -59,26 +55,24 @@ const AREAS: readonly (readonly [paths: readonly string[], checks: readonly Chec
       'build:apps/api',
       'compose',
       'production',
-      'start',
-      // Not `image`: nginx passes requests on, which `production` checks.
-      ...forEachApp('browser'),
-      // A unit test of the CLI shows that only the login providers change the API of a project.
-      'project:api',
+      'project-files',
+      // Not `browser` too: these are the same tests, and the web apps have not changed.
+      ...forEachApp('image'),
     ],
   ],
   [['apps/web/'], [...webApp('angular'), 'compose', 'production']],
-  [['apps/web-react/'], [...webApp('react'), 'start']],
-  [['theme/'], [...WEB_APPS.flatMap(webApp), 'compose', 'production', 'start']],
+  [['apps/web-react/'], webApp('react')],
+  [['theme/'], [...WEB_APPS.flatMap(webApp), 'compose', 'production']],
   // Created projects do not get these.
   [['e2e/screenshots/', 'e2e/playwright.screenshots.config.ts'], ['code']],
-  [['e2e/'], ['code', ...forEachApp('browser', 'image', 'project')]],
-  [['packages/cli/'], ['code', 'build:packages/cli', 'start', ...forEachApp('project')]],
+  [['e2e/'], ['code', ...forEachApp('browser', 'image'), 'project-files']],
+  [['packages/cli/'], ['code', 'build:packages/cli', 'project-files']],
   [
     ['Dockerfile', '.dockerignore'],
-    ['project-files', 'compose', 'production', 'start', ...forEachApp('image')],
+    ['project-files', 'compose', 'production', ...forEachApp('image')],
   ],
   [['nginx.conf.template'], ['project-files', 'production', ...forEachApp('image')]],
-  [['compose.yaml'], ['project-files', 'compose', 'start']],
+  [['compose.yaml'], ['project-files', 'compose']],
   [['compose.production.yaml'], ['project-files', 'production']],
 ];
 
@@ -101,23 +95,14 @@ function checksOf(file: string): readonly Check[] {
   return area ? area[1] : ALL;
 }
 
-const projectsOf = (checks: ReadonlySet<Check>) =>
-  WEB_APPS.filter((app) => checks.has(`project:${app}`));
-
-export type Mode = 'pull-request' | 'main' | 'rest' | 'all';
-
 /** Without a list of files, nothing is known about the change. */
-export function chooseChecks(files: readonly string[] | null, mode: Mode): ReadonlySet<Check> {
-  if (mode === 'all' || !files || files.length === 0) return new Set(ALL);
-  const affected = new Set(files.flatMap(checksOf));
-  if (mode === 'pull-request') return affected;
-  if (files.every(isDocument)) return new Set(mode === 'main' ? affected : []);
-  if (mode === 'main') return new Set(ALL);
-  // The projects that a change of the API leaves out have the same API, so they do not run later.
-  const skipsProjects = affected.has('project:api') && projectsOf(affected).length === 0;
-  return new Set(
-    ALL.filter((check) => !affected.has(check) && !(skipsProjects && check.startsWith('project:'))),
-  );
+export function chooseChecks(
+  files: readonly string[] | null,
+  on: 'pull-request' | 'main',
+): ReadonlySet<Check> {
+  if (!files || files.length === 0) return new Set(ALL);
+  if (on === 'main' && !files.every(isDocument)) return new Set(ALL);
+  return new Set<Check>(['format', ...files.flatMap(checksOf)]);
 }
 
 export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
@@ -132,28 +117,23 @@ export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
   const built = packages.filter(
     (path) => checks.has(`build:${path}`) || (path === 'apps/api' && needsApi),
   );
-  // All projects of one web app also cover the API.
-  const projects = projectsOf(checks);
-  const onlyApi = projects.length === 0 && checks.has('project:api');
   return {
     ...Object.fromEntries(
-      (['code', 'api-tests', 'compose', 'production', 'project-files', 'start'] as const).map(
+      (['format', 'code', 'api-tests', 'compose', 'production', 'project-files'] as const).map(
         (check) => [check, String(checks.has(check))],
       ),
     ),
     build: built.map((path) => `--filter ./${path}`).join(' '),
     browser: folders(browser),
     image: folders(image),
-    projects: JSON.stringify(onlyApi ? ['react'] : projects),
-    // The browser tests of the admin pages use more of the API.
-    'admin-ui': JSON.stringify(onlyApi ? ['--admin-ui'] : ['--admin-ui', '--no-admin-ui']),
   };
 }
 
+const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+
 /** What a merge commit adds to its first parent. For a pull request, GitHub creates one. */
 function mergedFiles(): string[] | null {
-  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' });
-  const [, ...parents] = git('rev-list', '--parents', '--max-count=1', 'HEAD').trim().split(' ');
+  const [, ...parents] = git('rev-list', '--parents', '--max-count=1', 'HEAD').split(' ');
   if (parents.length !== 2) return null;
   // One push can bring more than this merge.
   const before = process.env['BEFORE'];
@@ -163,9 +143,56 @@ function mergedFiles(): string[] | null {
   return names.split('\0').filter(Boolean);
 }
 
+export interface Run {
+  created_at: string;
+}
+
+/** GitHub needs a moment to merge a pull request with a new commit on main for its test. */
+const MARGIN_MS = 60_000;
+
+/**
+ * Whether a passed run of the pull request has tested the merge with the commit that main was at.
+ * That is so if it started after this commit arrived.
+ */
+export function hasTestedMerge(passed: readonly Run[], arrivals: readonly Run[]): boolean {
+  const time = (run: Run) => Date.parse(run.created_at);
+  const arrival = Math.min(...arrivals.map(time));
+  return arrivals.length > 0 && passed.some((run) => time(run) > arrival + MARGIN_MS);
+}
+
+/** Whether main has exactly the code that the pull request of this merge has tested. */
+async function isTested(): Promise<boolean> {
+  // Someone who merges on a computer can change files in the merge.
+  if (git('show', '--no-patch', '--format=%ce', 'HEAD') !== 'noreply@github.com') return false;
+  const runs = async (commit: string, filter: string) => {
+    const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
+    const response = await fetch(
+      `${GITHUB_API_URL ?? ''}/repos/${GITHUB_REPOSITORY ?? ''}/actions/workflows/ci.yml/runs?head_sha=${git('rev-parse', commit)}&${filter}`,
+      { headers: { Authorization: `Bearer ${GITHUB_TOKEN ?? ''}` } },
+    );
+    if (!response.ok) throw new Error(`GitHub answered ${String(response.status)}`);
+    return ((await response.json()) as { workflow_runs: Run[] }).workflow_runs;
+  };
+  return hasTestedMerge(
+    await runs('HEAD^2', 'event=pull_request&status=success'),
+    await runs('HEAD^1', 'event=push&branch=main'),
+  );
+}
+
 if (import.meta.main) {
-  const mode = (['main', 'rest', 'all'] as const).find((name) => process.argv[2] === `--${name}`);
-  if (process.argv[2] && !mode) throw new Error(`Unknown option ${process.argv[2]}`);
-  const outputs = outputsOf(chooseChecks(mergedFiles(), mode ?? 'pull-request'));
-  for (const [name, value] of Object.entries(outputs)) console.log(`${name}=${value}`);
+  const option = process.argv[2];
+  if (option && option !== '--main') throw new Error(`Unknown option ${option}`);
+  const files = mergedFiles();
+  let checks = chooseChecks(files, option ? 'main' : 'pull-request');
+  if (option && files) {
+    try {
+      if (await isTested()) checks = new Set();
+    } catch (error) {
+      console.error(
+        'Could not look for the run of the pull request, so nothing is skipped.',
+        error,
+      );
+    }
+  }
+  for (const [name, value] of Object.entries(outputsOf(checks))) console.log(`${name}=${value}`);
 }

@@ -1,67 +1,49 @@
 name: CLI
 
-# A pull request runs what its changes can affect. After the merge, main runs what was left out, or
-# nothing if only documents changed. packages/cli/scripts/changed-checks.ts has the rules.
-# A change of only the API tests 4 of the 16 projects, also on main. Start this workflow by hand to
-# test all of them, for example before a release.
+# Pull requests run only the job `files`. The checks of created projects take about an hour of
+# paid time, so they run only by hand: under "Actions", "CLI", "Run workflow", or with
+# `gh workflow run cli.yml --ref <branch> --field projects=all`.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      projects:
+        description: Which projects to create and test
+        type: choice
+        default: all
+        options:
+          - all # 16
+          - angular # 8
+          - react # 8
+          - api # 4, one for each choice of login providers, because nothing else changes the API
 
 permissions:
   contents: read
 
 concurrency:
-  # Each commit on main on its own, because each may leave out something else.
-  group: cli-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: cli-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      project-files: ${{ steps.changes.outputs.project-files }}
-      projects: ${{ steps.changes.outputs.projects }}
-      admin-ui: ${{ steps.changes.outputs.admin-ui }}
-      start: ${{ steps.changes.outputs.start }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2 # For the changed files
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - name: Choose the checks
-        id: changes
-        shell: bash # Unlike the default, stops when the script in front of `tee` fails
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) mode= ;;
-            push) mode=--rest ;;
-            *) mode=--all ;;
-          esac
-          node packages/cli/scripts/changed-checks.ts $mode | tee -a "$GITHUB_OUTPUT"
-
   # Creates a project for each combination and runs the project's own checks. The kind of mail
   # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
   project:
-    needs: changes
-    if: needs.changes.outputs.projects != '[]'
+    if: github.event_name == 'workflow_dispatch'
     name: ${{ matrix.web }} ${{ matrix.providers }} ${{ matrix.admin-ui }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        web: ${{ fromJSON(needs.changes.outputs.projects) }}
+        web: >-
+          ${{ fromJSON(inputs.projects == 'angular' && '["angular"]'
+          || (inputs.projects == 'react' || inputs.projects == 'api') && '["react"]'
+          || '["angular","react"]') }}
         providers: ['google,github', google, github, none]
-        admin-ui: ${{ fromJSON(needs.changes.outputs.admin-ui) }}
+        # The browser tests of the admin pages use more of the API.
+        admin-ui: >-
+          ${{ fromJSON(inputs.projects == 'api' && '["--admin-ui"]'
+          || '["--admin-ui","--no-admin-ui"]') }}
     services:
       # Same as in ci.yml
       postgres:
@@ -131,36 +113,8 @@ jobs:
           pnpm --filter ./e2e exec playwright install chromium
           pnpm test:browser
 
-  # For changes in documents and settings, which do not need the job above.
-  files:
-    needs: changes
-    if: needs.changes.outputs.project-files == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - *checkout
-      - *pnpm
-      - *node
-      - run: pnpm install --frozen-lockfile --filter . --filter ./packages/cli
-      - run: pnpm --filter ./packages/cli test
-      - run: pnpm --filter ./packages/cli build
-      - name: Check the format of the files in each project
-        run: |
-          for web in angular react; do
-            for providers in google,github google github none; do
-              for admin_ui in --admin-ui --no-admin-ui; do
-                echo "$web $providers $admin_ui"
-                project="$(mktemp --directory)/my-app"
-                node packages/cli/dist/cli.js "$project" --yes --no-install \
-                  --web "$web" --providers "$providers" "$admin_ui" > /dev/null
-                (cd "$project" && "$GITHUB_WORKSPACE/node_modules/.bin/prettier" --check .)
-              done
-            done
-          done
-
   start:
-    needs: changes
-    if: needs.changes.outputs.start == 'true'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -181,15 +135,38 @@ jobs:
         working-directory: ${{ runner.temp }}/my-app
         run: docker compose logs
 
-  # The one check of this workflow to require for a merge. It always reports, and a job that was left
-  # out counts as passed.
-  passed:
-    name: CLI passed
-    needs: [changes, project, files, start]
-    if: always()
+  # Reports on every pull request, so it can be required for a merge.
+  files:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-      - run: echo 'All jobs passed or were not needed.'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # For the changed files
+      - *pnpm
+      - *node
+      - name: Look for changes that reach created projects
+        id: changes
+        shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        run: node packages/cli/scripts/changed-checks.ts | tee -a "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.project-files == 'true'
+        run: pnpm install --frozen-lockfile --filter . --filter ./packages/cli
+      - if: steps.changes.outputs.project-files == 'true'
+        run: pnpm --filter ./packages/cli test
+      - if: steps.changes.outputs.project-files == 'true'
+        run: pnpm --filter ./packages/cli build
+      - name: Create each project and check the format of its files
+        if: steps.changes.outputs.project-files == 'true'
+        run: |
+          check() {
+            project="$(mktemp --directory)/my-app"
+            node packages/cli/dist/cli.js "$project" --yes --no-install \
+              --web "$1" --providers "$2" "$3" > /dev/null
+            cd "$project"
+            "$GITHUB_WORKSPACE/node_modules/.bin/prettier" --check . && echo "$@"
+          }
+          export -f check
+          printf '%s\n' {angular,react}' '{google+github,google,github,none}' '{--admin-ui,--no-admin-ui} |
+            tr + , | xargs --max-procs 4 --max-args 3 bash -ec 'check "$@"' _

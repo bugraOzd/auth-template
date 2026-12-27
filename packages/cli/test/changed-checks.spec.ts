@@ -1,50 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { chooseChecks, type Mode, outputsOf } from '../scripts/changed-checks.ts';
+import { chooseChecks, hasTestedMerge, outputsOf } from '../scripts/changed-checks.ts';
 
 const API = 'apps/api/src/main.ts';
 const ANGULAR = 'apps/web/src/app/app.ts';
 const REACT = 'apps/web-react/src/app.tsx';
 
-const NOTHING = {
+const ONLY_FORMAT = {
+  format: 'true',
   code: 'false',
   'api-tests': 'false',
   compose: 'false',
   production: 'false',
   'project-files': 'false',
-  start: 'false',
   build: '',
   browser: '',
   image: '',
-  projects: '[]',
-  'admin-ui': '["--admin-ui","--no-admin-ui"]',
 };
 const EVERYTHING = {
+  format: 'true',
   code: 'true',
   'api-tests': 'true',
   compose: 'true',
   production: 'true',
   'project-files': 'true',
-  start: 'true',
   build:
     '--filter ./apps/api --filter ./apps/web --filter ./apps/web-react --filter ./packages/cli',
   browser: 'web web-react',
   image: 'web web-react',
-  projects: '["angular","react"]',
-  'admin-ui': '["--admin-ui","--no-admin-ui"]',
 };
 const FOR_ANGULAR = {
-  ...NOTHING,
+  ...ONLY_FORMAT,
+  'project-files': 'true',
   code: 'true',
   compose: 'true',
   production: 'true',
   build: '--filter ./apps/api --filter ./apps/web',
   browser: 'web',
   image: 'web',
-  projects: '["angular"]',
 };
 
-const outputs = (files: string[] | null, mode: Mode = 'pull-request') =>
-  outputsOf(chooseChecks(files, mode));
+const outputs = (files: string[] | null, on: 'pull-request' | 'main' = 'pull-request') =>
+  outputsOf(chooseChecks(files, on));
 
 describe('a pull request', () => {
   it.each([
@@ -54,18 +50,18 @@ describe('a pull request', () => {
     ['docs/images/login.png'],
     ['.github/ISSUE_TEMPLATE/config.yml'],
   ])('needs no other check than the format for %s, which projects do not get', (file) => {
-    expect(outputs([file])).toEqual(NOTHING);
+    expect(outputs([file])).toEqual(ONLY_FORMAT);
   });
 
   it.each([['README.md'], ['AGENTS.md'], ['docs/theming.md'], ['docs/new.md'], ['LICENSE']])(
     'checks the files of projects for %s, which the CLI copies',
     (file) => {
-      expect(outputs([file])).toEqual({ ...NOTHING, 'project-files': 'true' });
+      expect(outputs([file])).toEqual({ ...ONLY_FORMAT, 'project-files': 'true' });
     },
   );
 
   it('compares the license of the CLI', () => {
-    expect(outputs(['packages/cli/LICENSE'])).toEqual({ ...NOTHING, 'project-files': 'true' });
+    expect(outputs(['packages/cli/LICENSE'])).toEqual({ ...ONLY_FORMAT, 'project-files': 'true' });
   });
 
   it.each([
@@ -73,24 +69,20 @@ describe('a pull request', () => {
     [
       REACT,
       {
-        ...NOTHING,
+        ...ONLY_FORMAT,
+        'project-files': 'true',
         code: 'true',
-        start: 'true',
         build: '--filter ./apps/api --filter ./apps/web-react',
         browser: 'web-react',
         image: 'web-react',
-        projects: '["react"]',
       },
     ],
     [
       API,
       {
         ...EVERYTHING,
-        'project-files': 'false',
         build: '--filter ./apps/api',
-        image: '',
-        projects: '["react"]',
-        'admin-ui': '["--admin-ui"]',
+        browser: '',
       },
     ],
     [
@@ -98,40 +90,37 @@ describe('a pull request', () => {
       {
         ...EVERYTHING,
         'api-tests': 'false',
-        'project-files': 'false',
         build: '--filter ./apps/api --filter ./apps/web --filter ./apps/web-react',
       },
     ],
     [
       'e2e/tests/session.spec.ts',
       {
-        ...NOTHING,
+        ...ONLY_FORMAT,
+        'project-files': 'true',
         code: 'true',
         build: '--filter ./apps/api',
         browser: 'web web-react',
         image: 'web web-react',
-        projects: '["angular","react"]',
       },
     ],
-    ['e2e/screenshots/capture.spec.ts', { ...NOTHING, code: 'true' }],
+    ['e2e/screenshots/capture.spec.ts', { ...ONLY_FORMAT, code: 'true' }],
     [
       'packages/cli/src/cli.ts',
       {
-        ...NOTHING,
+        ...ONLY_FORMAT,
+        'project-files': 'true',
         code: 'true',
-        start: 'true',
         build: '--filter ./packages/cli',
-        projects: '["angular","react"]',
       },
     ],
     [
       'Dockerfile',
       {
-        ...NOTHING,
+        ...ONLY_FORMAT,
         compose: 'true',
         production: 'true',
         'project-files': 'true',
-        start: 'true',
         build: '--filter ./apps/api',
         image: 'web web-react',
       },
@@ -139,15 +128,15 @@ describe('a pull request', () => {
     [
       'nginx.conf.template',
       {
-        ...NOTHING,
+        ...ONLY_FORMAT,
         production: 'true',
         'project-files': 'true',
         build: '--filter ./apps/api',
         image: 'web web-react',
       },
     ],
-    ['compose.yaml', { ...NOTHING, compose: 'true', 'project-files': 'true', start: 'true' }],
-    ['compose.production.yaml', { ...NOTHING, production: 'true', 'project-files': 'true' }],
+    ['compose.yaml', { ...ONLY_FORMAT, compose: 'true', 'project-files': 'true' }],
+    ['compose.production.yaml', { ...ONLY_FORMAT, production: 'true', 'project-files': 'true' }],
   ])('runs what depends on %s', (file, expected) => {
     expect(outputs([file])).toEqual(expected);
   });
@@ -168,49 +157,36 @@ describe('a pull request', () => {
 
   it('adds up the checks of all files', () => {
     expect(outputs([ANGULAR, 'SPEC.md'])).toEqual(FOR_ANGULAR);
-    expect(outputs([ANGULAR, 'README.md'])).toEqual({ ...FOR_ANGULAR, 'project-files': 'true' });
+    expect(outputs(['compose.yaml', 'README.md'])).toEqual(outputs(['compose.yaml']));
     expect(outputs([ANGULAR, REACT])).toMatchObject({
       'api-tests': 'false',
       browser: 'web web-react',
-      projects: '["angular","react"]',
-    });
-  });
-
-  it('tests all projects of a web app that changes together with the API', () => {
-    expect(outputs([API, ANGULAR])).toMatchObject({
-      projects: '["angular"]',
-      'admin-ui': '["--admin-ui","--no-admin-ui"]',
+      image: 'web web-react',
     });
   });
 
   it.each([[null], [[]]])('runs everything without a list of files (%j)', (files) => {
-    for (const mode of ['pull-request', 'main', 'rest', 'all'] as const) {
-      expect(outputs(files, mode)).toEqual(EVERYTHING);
-    }
+    expect(outputs(files)).toEqual(EVERYTHING);
+    expect(outputs(files, 'main')).toEqual(EVERYTHING);
   });
 });
 
 describe('main', () => {
-  it('repeats only the small checks for documents, and leaves nothing for later', () => {
-    expect(outputs(['SPEC.md'], 'main')).toEqual(NOTHING);
-    expect(outputs(['README.md'], 'main')).toEqual({ ...NOTHING, 'project-files': 'true' });
-    expect(outputs(['SPEC.md', 'README.md'], 'rest')).toEqual(NOTHING);
-  });
-
-  it('runs everything for all other changes', () => {
+  it('runs only the small checks for documents, and everything for all other changes', () => {
+    expect(outputs(['SPEC.md'], 'main')).toEqual(ONLY_FORMAT);
     expect(outputs([ANGULAR, 'README.md'], 'main')).toEqual(EVERYTHING);
   });
 
-  it('runs the rest of what a pull request has left out', () => {
-    expect(outputs([ANGULAR], 'rest')).toMatchObject({ start: 'true', projects: '["react"]' });
-    expect(outputs([REACT], 'rest')).toMatchObject({ start: 'false', projects: '["angular"]' });
-    expect(outputs([API], 'rest')).toMatchObject({ start: 'false', projects: '[]' });
-    expect(outputs([API, 'README.md'], 'rest')).toMatchObject({ projects: '[]' });
-    expect(outputs([API, ANGULAR], 'rest')).toMatchObject({ projects: '["react"]' });
-    expect(outputs(['pnpm-lock.yaml'], 'rest')).toEqual(NOTHING);
+  it('skips what the pull request has tested, if that included the last commit on main', () => {
+    const at = (time: string) => ({ created_at: `2026-01-01T${time}Z` });
+    const arrivals = [at('10:00:00')];
+    expect(hasTestedMerge([at('10:05:00')], arrivals)).toBe(true);
+    expect(hasTestedMerge([at('09:00:00'), at('10:05:00')], arrivals)).toBe(true);
+    // Before that commit, or so soon after it that GitHub may have used the older one.
+    expect(hasTestedMerge([at('09:59:00')], arrivals)).toBe(false);
+    expect(hasTestedMerge([at('10:00:30')], arrivals)).toBe(false);
+    // No passed run, or no way to know when the commit arrived.
+    expect(hasTestedMerge([], arrivals)).toBe(false);
+    expect(hasTestedMerge([at('10:05:00')], [])).toBe(false);
   });
-});
-
-it('can run everything on request', () => {
-  expect(outputs(['SPEC.md'], 'all')).toEqual(EVERYTHING);
 });
