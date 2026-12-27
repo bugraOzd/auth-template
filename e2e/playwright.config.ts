@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       command: image
-        ? `docker run --rm --publish 127.0.0.1:${String(WEB_PORT)}:8080 --env API_HOST ${image}`
+        ? `docker run --rm --publish 127.0.0.1:${String(WEB_PORT)}:8080 --env API_HOST --volume ./fixtures/module.mjs:/usr/share/nginx/html/module.mjs:ro ${image}`
         : `pnpm --dir ../apps/${WEB_APP} run dev --port ${String(WEB_PORT)}`,
       url: WEB_ORIGIN,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

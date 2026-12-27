@@ -71,6 +71,13 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     expect(lockfile.includes('  react-router@')).toBe(options.web === 'react');
   });
 
+  it('allows inline styles only for Angular, in one readable policy', () => {
+    const nginx = text(files, 'nginx.conf.template');
+    const rule = options.web === 'angular' ? "'self' 'unsafe-inline'" : "'self'";
+    expect(nginx).toContain(`; style-src ${rule}; img-src`);
+    expect(filesWith(files, /style-src\.conf|\$style_src/)).toEqual([]);
+  });
+
   it('has the admin pages only if they were chosen', () => {
     const found = filesWith(files, /admin\/(users|roles|audit)|admin-routes|app-pager|app-dialog/);
     const routes = { angular: 'src/app/app.routes.ts', react: 'src/auth/routes.tsx' };
