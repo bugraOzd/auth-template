@@ -28,6 +28,7 @@ jobs:
       code: ${{ steps.changes.outputs.code }}
       api-tests: ${{ steps.changes.outputs.api-tests }}
       build: ${{ steps.changes.outputs.build }}
+      browser-tests: ${{ steps.changes.outputs.browser-tests }}
       browser: ${{ steps.changes.outputs.browser }}
       image: ${{ steps.changes.outputs.image }}
       compose: ${{ steps.changes.outputs.compose }}
@@ -57,7 +58,34 @@ jobs:
     needs: changes
     if: needs.changes.outputs.format == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the pnpm version from package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm format:check
+      - run: pnpm lint
+        if: needs.changes.outputs.code == 'true'
+      - run: pnpm typecheck
+        if: needs.changes.outputs.code == 'true'
+      - run: pnpm test
+        if: needs.changes.outputs.code == 'true'
+      - run: pnpm ${{ needs.changes.outputs.build }} run build
+        if: needs.changes.outputs.build != ''
+
+  api-tests:
+    needs: changes
+    if: needs.changes.outputs.api-tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
     services:
       # Same credentials and port as postgres-test in compose.yaml
       postgres:
@@ -90,33 +118,62 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm format:check
-      - run: pnpm lint
-        if: needs.changes.outputs.code == 'true'
-      - run: pnpm typecheck
-        if: needs.changes.outputs.code == 'true'
-      - run: pnpm test
-        if: needs.changes.outputs.code == 'true'
       - run: pnpm test:e2e
-        if: needs.changes.outputs.api-tests == 'true'
-      - run: pnpm ${{ needs.changes.outputs.build }} run build
-        if: needs.changes.outputs.build != ''
+
+  browser:
+    needs: changes
+    if: needs.changes.outputs.browser-tests != '[]'
+    name: browser ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.browser-tests) }}
+    env:
+      WEB_APP: ${{ matrix.app }}
+    services:
+      # Same credentials and port as postgres-test in compose.yaml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+      # Same ports as mailpit-test in compose.yaml
+      mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+          - 1026:1025
+          - 8026:8025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads the pnpm version from package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter ./apps/api run build
       # Without --with-deps: the runner has the libraries, and the Ubuntu mirrors can be very slow.
       - run: pnpm --filter ./e2e exec playwright install chromium
-        if: needs.changes.outputs.browser != '' || needs.changes.outputs.image != ''
-      - name: Run the browser tests
-        if: needs.changes.outputs.browser != ''
+      - run: pnpm test:browser
+        if: contains(fromJSON(needs.changes.outputs.browser), matrix.app)
+      - name: Run the browser tests against nginx with its Content-Security-Policy
+        if: contains(fromJSON(needs.changes.outputs.image), matrix.app)
         run: |
-          for app in ${{ needs.changes.outputs.browser }}; do
-            WEB_APP="$app" pnpm test:browser
-          done
-      - name: Run the browser tests again, against nginx with its Content-Security-Policy
-        if: needs.changes.outputs.image != ''
-        run: |
-          for app in ${{ needs.changes.outputs.image }}; do
-            docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
-            WEB_APP="$app" pnpm test:browser
-          done
+          docker build --target web-production --build-arg "WEB_APP=$WEB_APP" --tag web-production .
+          pnpm test:browser
         env:
           WEB_IMAGE: web-production
           # The host, seen from a container
@@ -126,14 +183,19 @@ jobs:
     needs: changes
     if: needs.changes.outputs.compose == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: cp .env.example .env
+      # Compose would compress the images, which takes longer than all other steps of the build.
+      - name: Build the images
+        run: >-
+          docker buildx bake --file compose.yaml --set '*.output=type=image,compression=uncompressed'
+          --set api.tags=auth-template-api --set web.tags=auth-template-web
       - name: Start all services and wait until they are healthy
-        run: docker compose up --build --wait --wait-timeout 300
+        run: docker compose up --no-build --wait --wait-timeout 300
       - name: Check the API directly, through the web proxy, and Mailpit
         run: |
           curl --fail --silent --show-error http://localhost:3000/api/health
@@ -164,7 +226,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.production == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     services:
       postgres:
         image: postgres:18-alpine
@@ -195,9 +257,16 @@ jobs:
           SMTP_PORT=587
           MAIL_FROM=no-reply@example.com
           EOF
-      - run: docker compose --profile migrate build
+      # Without compression, as above
+      - name: Build the images
+        run: >-
+          docker buildx bake --file "$COMPOSE_FILE"
+          --set '*.output=type=image,compression=uncompressed'
+          --set api.tags=auth-template-production-api
+          --set migrate.tags=auth-template-production-migrate
+          --set web.tags=auth-template-production-web
       - run: docker compose run --rm migrate
-      - run: docker compose up --detach --wait --wait-timeout 120
+      - run: docker compose up --no-build --detach --wait --wait-timeout 120
       - name: Check the pages, their headers, the API and the rate limit per client
         run: |
           web=http://localhost:8080
@@ -221,7 +290,7 @@ jobs:
   # out counts as passed.
   passed:
     name: CI passed
-    needs: [changes, checks, compose, production]
+    needs: [changes, checks, api-tests, browser, compose, production]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

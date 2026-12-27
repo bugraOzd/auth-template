@@ -88,33 +88,20 @@ function removeChoice(project: Project): void {
 
   const ci = '.github/workflows/ci.yml';
   project.cut(ci, '  # A pull request runs what its changes', '  checks:\n');
-  project.removeLines(ci, 'needs: changes', 3);
+  project.removeLines(ci, 'needs: changes', 5);
   project.replace(ci, 'pnpm ${{ needs.changes.outputs.build }} run build', 'pnpm build');
-  project.removeLines(ci, ' if: needs.changes.outputs.', 11);
+  project.cut(ci, '    name: browser ${{ matrix.app }}\n', '    runs-on: ubuntu-latest\n');
+  project.cut(
+    ci,
+    '    strategy:\n      fail-fast: false\n      matrix:\n        app:',
+    '    services:\n',
+  );
+  project.removeLines(ci, ' if: needs.changes.outputs.', 9);
+  project.removeLines(ci, ' if: contains(fromJSON(needs.changes.outputs.', 2);
+  project.replace(ci, ' --build-arg "WEB_APP=$WEB_APP"', '');
   project.write(ci, `${project.read(ci)}<end>`);
   project.cut(ci, '\n  # The one check of this workflow', '<end>');
   project.replace(ci, '<end>', '');
-  project.replace(
-    ci,
-    `      - name: Run the browser tests
-        run: |
-          for app in \${{ needs.changes.outputs.browser }}; do
-            WEB_APP="$app" pnpm test:browser
-          done
-`,
-    '      - run: pnpm test:browser\n',
-  );
-  project.replace(
-    ci,
-    `          for app in \${{ needs.changes.outputs.image }}; do
-            docker build --target web-production --build-arg "WEB_APP=$app" --tag web-production .
-            WEB_APP="$app" pnpm test:browser
-          done
-`,
-    `          docker build --target web-production --tag web-production .
-          pnpm test:browser
-`,
-  );
 
   const config = 'e2e/playwright.config.ts';
   project.cut(config, '/** The folder of the web app', '/**\n * Set to an image');

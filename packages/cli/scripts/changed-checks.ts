@@ -15,6 +15,7 @@ type Check =
   | 'compose' // compose.yaml, with the Angular app
   | 'production' // compose.production.yaml, with the Angular app
   | 'project-files' // unit tests of the CLI, and the format of the files in created projects
+  | 'projects' // the checks of created projects, and the start of one with Docker
   | `build:${string}`
   | `browser:${WebApp}` // against the dev server
   | `image:${WebApp}`; // the browser tests against nginx
@@ -28,6 +29,7 @@ const webApp = (app: WebApp): Check[] => [
   `browser:${app}`,
   `image:${app}`,
   'project-files',
+  'projects',
 ];
 
 const ALL: readonly Check[] = [
@@ -37,6 +39,7 @@ const ALL: readonly Check[] = [
   'compose',
   'production',
   'project-files',
+  'projects',
   'build:apps/api',
   'build:packages/cli',
   ...WEB_APPS.map((app): Check => `build:apps/${FOLDERS[app]}`),
@@ -56,6 +59,7 @@ const AREAS: readonly (readonly [paths: readonly string[], checks: readonly Chec
       'compose',
       'production',
       'project-files',
+      'projects',
       // Not `browser` too: these are the same tests, and the web apps have not changed.
       ...forEachApp('image'),
     ],
@@ -65,14 +69,14 @@ const AREAS: readonly (readonly [paths: readonly string[], checks: readonly Chec
   [['theme/'], [...WEB_APPS.flatMap(webApp), 'compose', 'production']],
   // Created projects do not get these.
   [['e2e/screenshots/', 'e2e/playwright.screenshots.config.ts'], ['code']],
-  [['e2e/'], ['code', ...forEachApp('browser', 'image'), 'project-files']],
-  [['packages/cli/'], ['code', 'build:packages/cli', 'project-files']],
+  [['e2e/'], ['code', ...forEachApp('browser', 'image'), 'project-files', 'projects']],
+  [['packages/cli/'], ['code', 'build:packages/cli', 'project-files', 'projects']],
   [
     ['Dockerfile', '.dockerignore'],
-    ['project-files', 'compose', 'production', ...forEachApp('image')],
+    ['project-files', 'projects', 'compose', 'production', ...forEachApp('image')],
   ],
   [['nginx.conf.template'], ['project-files', 'production', ...forEachApp('image')]],
-  [['compose.yaml'], ['project-files', 'compose']],
+  [['compose.yaml'], ['project-files', 'projects', 'compose']],
   [['compose.production.yaml'], ['project-files', 'production']],
 ];
 
@@ -108,22 +112,30 @@ export function chooseChecks(
 export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
   const appsWith = (check: 'browser' | 'image') =>
     WEB_APPS.filter((app) => checks.has(`${check}:${app}`));
-  const folders = (apps: readonly WebApp[]) => apps.map((app) => FOLDERS[app]).join(' ');
+  const folders = (apps: readonly WebApp[]) => JSON.stringify(apps.map((app) => FOLDERS[app]));
   const [browser, image] = [appsWith('browser'), appsWith('image')];
 
   const packages = ['apps/api', ...WEB_APPS.map((app) => `apps/${FOLDERS[app]}`), 'packages/cli'];
-  // The browser tests start the built API.
-  const needsApi = browser.length + image.length > 0;
-  const built = packages.filter(
-    (path) => checks.has(`build:${path}`) || (path === 'apps/api' && needsApi),
-  );
+  const built = packages.filter((path) => checks.has(`build:${path}`));
   return {
     ...Object.fromEntries(
-      (['format', 'code', 'api-tests', 'compose', 'production', 'project-files'] as const).map(
-        (check) => [check, String(checks.has(check))],
-      ),
+      (
+        [
+          'format',
+          'code',
+          'api-tests',
+          'compose',
+          'production',
+          'project-files',
+          'projects',
+        ] as const
+      ).map((check) => [check, String(checks.has(check))]),
     ),
     build: built.map((path) => `--filter ./${path}`).join(' '),
+    // One job for each web app that has any browser tests
+    'browser-tests': folders(
+      WEB_APPS.filter((app) => browser.includes(app) || image.includes(app)),
+    ),
     browser: folders(browser),
     image: folders(image),
   };

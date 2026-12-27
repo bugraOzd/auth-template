@@ -1,9 +1,12 @@
 name: CLI
 
-# Pull requests run only the job `files`. The checks of created projects take about an hour of
-# paid time, so they run only by hand: under "Actions", "CLI", "Run workflow", or with
+# Creates projects and runs their own checks: 4 of the 16 kinds for a pull request that can affect
+# them, and all 16 after its merge. packages/cli/scripts/projects.ts has the choice. To start it by
+# hand, use "Actions", "CLI", "Run workflow", or
 # `gh workflow run cli.yml --ref <branch> --field projects=all`.
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -21,29 +24,52 @@ permissions:
   contents: read
 
 concurrency:
-  group: cli-${{ github.event_name }}-${{ github.ref }}
+  # On main, each commit on its own, because the next one may not need these checks.
+  group: cli-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      project-files: ${{ steps.changes.outputs.project-files }}
+      projects: ${{ steps.changes.outputs.projects }}
+      list: ${{ steps.projects.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # For the changed files
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Look for changes that reach created projects
+        id: changes
+        if: github.event_name != 'workflow_dispatch'
+        shell: bash # Unlike the default, stops when the script in front of `tee` fails
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node packages/cli/scripts/changed-checks.ts | tee -a "$GITHUB_OUTPUT"
+      - name: Choose the projects
+        id: projects
+        shell: bash
+        env:
+          CHOICE: ${{ inputs.projects || (github.event_name == 'pull_request' && 'sample' || 'all') }}
+        run: node packages/cli/scripts/projects.ts "$CHOICE" | tee -a "$GITHUB_OUTPUT"
+
   # Creates a project for each combination and runs the project's own checks. The kind of mail
   # server is not part of it: a unit test of the CLI shows that it changes no code of the apps.
   project:
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.projects == 'true'
     name: ${{ matrix.web }} ${{ matrix.providers }} ${{ matrix.admin-ui }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 6 # About three times as long as usual. Some runners are very slow.
     strategy:
       fail-fast: false
       matrix:
-        web: >-
-          ${{ fromJSON(inputs.projects == 'angular' && '["angular"]'
-          || (inputs.projects == 'react' || inputs.projects == 'api') && '["react"]'
-          || '["angular","react"]') }}
-        providers: ['google,github', google, github, none]
-        # The browser tests of the admin pages use more of the API.
-        admin-ui: >-
-          ${{ fromJSON(inputs.projects == 'api' && '["--admin-ui"]'
-          || '["--admin-ui","--no-admin-ui"]') }}
+        include: ${{ fromJSON(needs.changes.outputs.list) }}
     services:
       # Same as in ci.yml
       postgres:
@@ -114,9 +140,10 @@ jobs:
           pnpm test:browser
 
   start:
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.projects == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - *checkout
       - *pnpm
@@ -135,30 +162,19 @@ jobs:
         working-directory: ${{ runner.temp }}/my-app
         run: docker compose logs
 
-  # Reports on every pull request, so it can be required for a merge.
   files:
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.project-files == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2 # For the changed files
+      - *checkout
       - *pnpm
       - *node
-      - name: Look for changes that reach created projects
-        id: changes
-        shell: bash # Unlike the default, stops when the script in front of `tee` fails
-        run: node packages/cli/scripts/changed-checks.ts | tee -a "$GITHUB_OUTPUT"
-      - if: steps.changes.outputs.project-files == 'true'
-        run: pnpm install --frozen-lockfile --filter . --filter ./packages/cli
-      - if: steps.changes.outputs.project-files == 'true'
-        run: pnpm --filter ./packages/cli test
-      - if: steps.changes.outputs.project-files == 'true'
-        run: pnpm --filter ./packages/cli build
+      - run: pnpm install --frozen-lockfile --filter . --filter ./packages/cli
+      - run: pnpm --filter ./packages/cli test
+      - run: pnpm --filter ./packages/cli build
       - name: Create each project and check the format of its files
-        if: steps.changes.outputs.project-files == 'true'
         run: |
           check() {
             project="$(mktemp --directory)/my-app"
@@ -170,3 +186,15 @@ jobs:
           export -f check
           printf '%s\n' {angular,react}' '{google+github,google,github,none}' '{--admin-ui,--no-admin-ui} |
             tr + , | xargs --max-procs 4 --max-args 3 bash -ec 'check "$@"' _
+
+  # The one check of this workflow to require for a merge, like the one in ci.yml.
+  passed:
+    name: CLI passed
+    needs: [changes, project, start, files]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo 'All jobs passed or were not needed.'
