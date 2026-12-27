@@ -32,7 +32,9 @@ pnpm test:browser
 WEB_APP=web-react pnpm test:browser
 ```
 
-CI runs the same. It also creates a project with `create-auth-starter` for each combination of web app, login providers and admin pages, and runs the checks of each one. A pull request runs only the checks that its changes can affect, for example only the format check for `SPEC.md`. `packages/cli/scripts/changed-checks.ts` has the rules, and a path that it does not know runs everything. A merge to `main` also runs what the pull request left out, unless only documents changed.
+CI runs those of them that your changes can affect, for example only the format check for `SPEC.md`. `packages/cli/scripts/changed-checks.ts` has the rules, and a path that it does not know runs everything. A merge to `main` runs nothing again if the pull request has tested the same code.
+
+CI does not test the projects that `create-auth-starter` creates, only the format of their files. After a change in `apps/`, `e2e/`, `theme/` or `packages/cli/`, a maintainer starts the CLI workflow by hand for the branch, once before the merge. It creates a project for each combination of web app, login providers and admin pages, and runs the checks of each one.
 
 - A change in one web app usually belongs into the other one too. Both have to pass the same browser tests.
 - Add tests with the change. For a security rule, also test the attack that it prevents.
