@@ -13,7 +13,9 @@ FROM base AS api-packages
 COPY --chown=node:node apps/api/package.json apps/api/
 
 FROM api-packages AS api
-RUN pnpm install --frozen-lockfile --filter @auth-template/api
+# pnpm caches facts about packages here, about 390 MB. The mount keeps them out of the image.
+RUN --mount=type=cache,target=/home/node/.cache/pnpm,uid=1000,gid=1000 \
+  pnpm install --frozen-lockfile --filter @auth-template/api
 COPY --chown=node:node apps/api apps/api
 WORKDIR /repo/apps/api
 # The second command downloads the engine for migrations, so that a start needs no network.
@@ -26,7 +28,8 @@ FROM base AS web
 ARG WEB_APP=web
 COPY --chown=node:node apps/${WEB_APP}/package.json apps/${WEB_APP}/
 COPY --chown=node:node theme/package.json theme/
-RUN pnpm install --frozen-lockfile --filter "./apps/${WEB_APP}"
+RUN --mount=type=cache,target=/home/node/.cache/pnpm,uid=1000,gid=1000 \
+  pnpm install --frozen-lockfile --filter "./apps/${WEB_APP}"
 COPY --chown=node:node theme theme
 COPY --chown=node:node apps/${WEB_APP} apps/${WEB_APP}
 WORKDIR /repo/apps/${WEB_APP}
@@ -38,7 +41,11 @@ RUN pnpm run build
 CMD ["sh", "-c", "pnpm run db:deploy && pnpm run db:seed"]
 
 FROM api-packages AS api-dependencies
-RUN pnpm install --frozen-lockfile --prod --filter @auth-template/api
+# Prisma brings its query compiler for every kind of database, and only PostgreSQL is used.
+RUN --mount=type=cache,target=/home/node/.cache/pnpm,uid=1000,gid=1000 \
+  pnpm install --frozen-lockfile --prod --filter @auth-template/api \
+  && find node_modules/.pnpm/@prisma+client@*/node_modules/@prisma/client/runtime \
+    -name 'query_compiler_*' ! -name '*.postgresql.*' -delete
 
 FROM node:26-alpine AS api-production
 ENV NODE_ENV=production
