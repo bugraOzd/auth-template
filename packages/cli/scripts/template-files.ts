@@ -24,15 +24,17 @@ const EXCLUDED = [
   'e2e/playwright.screenshots.config.ts',
 ];
 
+/** Whether projects get this file. */
+export function isTemplateFile(path: string): boolean {
+  return !EXCLUDED.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry));
+}
+
 /** The committed files of this repository, as they are on disk, without those listed above. */
 export function collectTemplate(): Files {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });
   const files: Files = new Map();
   for (const path of tracked.split('\0').filter(Boolean)) {
-    const excluded = EXCLUDED.some((entry) =>
-      entry.endsWith('/') ? path.startsWith(entry) : path === entry,
-    );
-    if (!excluded) files.set(path, readFileSync(join(ROOT, path)));
+    if (isTemplateFile(path)) files.set(path, readFileSync(join(ROOT, path)));
   }
   const template = new Project(files);
   removeLockedImporter(template, 'packages/cli');
