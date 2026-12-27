@@ -1,4 +1,6 @@
-// Prints which projects cli.yml has to create and test, as an output of a step in GitHub Actions.
+// Prints which projects cli.yml has to create and test, as outputs of a step in GitHub Actions:
+//   list       the projects
+//   providers  their choices of login providers, each once, for the tests of the API
 import { WEB_APPS, type WebApp } from '../src/options.ts';
 
 /** One job of the matrix, with the values of the flags of the CLI. */
@@ -45,6 +47,12 @@ export function chooseProjects(choice: string): readonly TestedProject[] {
   }
 }
 
+export const providersOf = (projects: readonly TestedProject[]) => [
+  ...new Set(projects.map(({ providers }) => providers)),
+];
+
 if (import.meta.main) {
-  console.log(`list=${JSON.stringify(chooseProjects(process.argv[2] ?? ''))}`);
+  const projects = chooseProjects(process.argv[2] ?? '');
+  console.log(`list=${JSON.stringify(projects)}`);
+  console.log(`providers=${JSON.stringify(providersOf(projects))}`);
 }
