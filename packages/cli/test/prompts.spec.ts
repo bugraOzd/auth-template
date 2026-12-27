@@ -84,7 +84,7 @@ describe.skipIf(!HAS_TERMINAL && !process.env['CI'])('questions in a terminal', 
       ],
     );
     expect(options).toMatchObject({ name: 'shop', web: 'react', providers: [], adminUi: false });
-    expect(text.match(/◆/g)).toHaveLength(2);
+    expect(text).not.toMatch(/App name|Frontend|Login with|mails/);
   });
 
   it('stay until the answer can be used', async () => {
