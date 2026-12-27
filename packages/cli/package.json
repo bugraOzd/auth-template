@@ -4,13 +4,24 @@
   "description": "Creates a NestJS and Angular or React project with login, email verification, password reset, social login and roles",
   "keywords": [
     "angular",
+    "argon2",
+    "auth",
     "authentication",
     "authorization",
+    "boilerplate",
+    "cli",
     "create",
+    "jwt",
     "nestjs",
+    "oauth2",
+    "passport",
+    "postgresql",
     "prisma",
+    "rbac",
     "react",
-    "template"
+    "starter",
+    "template",
+    "typescript"
   ],
   "license": "MIT",
   "repository": {
