@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseProjects, providersOf } from '../scripts/projects.ts';
+import { chooseProjects } from '../scripts/projects.ts';
 
 const titles = (choice: string) =>
   chooseProjects(choice).map(
@@ -20,20 +20,9 @@ describe('the projects to test', () => {
 
   it('covers every choice in the sample for a pull request', () => {
     const sample = chooseProjects('sample');
+    expect(new Set(sample.map(({ providers }) => providers)).size).toBe(4);
     expect(new Set(sample.map((project) => `${project.web} ${project['admin-ui']}`)).size).toBe(4);
   });
-
-  it.each(['all', 'angular', 'react', 'api', 'sample'])(
-    'tests the API once for each choice of login providers (%s)',
-    (choice) => {
-      expect(providersOf(chooseProjects(choice))).toEqual([
-        'google,github',
-        'google',
-        'github',
-        'none',
-      ]);
-    },
-  );
 
   it('refuses an unknown choice', () => {
     expect(() => chooseProjects('')).toThrow('Unknown choice');

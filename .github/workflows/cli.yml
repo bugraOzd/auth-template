@@ -36,7 +36,6 @@ jobs:
       project-files: ${{ steps.changes.outputs.project-files }}
       projects: ${{ steps.changes.outputs.projects }}
       list: ${{ steps.projects.outputs.list }}
-      providers: ${{ steps.projects.outputs.providers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,7 +70,8 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.list) }}
-    services: &services # Same as in ci.yml
+    services:
+      # Same as in ci.yml
       postgres:
         image: postgres:18-alpine
         env:
@@ -107,8 +107,7 @@ jobs:
           pnpm install --frozen-lockfile --filter ./packages/cli
           cd packages/cli
           npm pack --pack-destination "$RUNNER_TEMP"
-      - &create
-        name: Create a project from the package
+      - name: Create a project from the package
         working-directory: ${{ runner.temp }}
         run: >-
           npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app
@@ -135,36 +134,10 @@ jobs:
           pnpm format:check
           pnpm typecheck
           pnpm test
+          pnpm test:e2e
           pnpm build
           pnpm --filter ./e2e exec playwright install chromium
           pnpm test:browser
-
-  # The API tests take the longest. A unit test of the CLI shows that only the login providers change
-  # the API, so one project for each choice of them is enough.
-  api-tests:
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.projects == 'true'
-    name: api ${{ matrix.providers }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      matrix:
-        providers: ${{ fromJSON(needs.changes.outputs.providers) }}
-        web: [react]
-        admin-ui: ['--admin-ui']
-    services: *services
-    steps:
-      - *checkout
-      - *pnpm
-      - *node
-      - *pack
-      - *create
-      - name: Run the API tests of the project
-        working-directory: ${{ runner.temp }}/my-app
-        run: |
-          pnpm db:generate
-          pnpm test:e2e
 
   start:
     needs: changes
@@ -182,10 +155,7 @@ jobs:
           npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app \
             --yes --no-install --web react --providers none --no-admin-ui
           cd my-app
-          # Without compression, as in ci.yml
-          docker buildx bake --file compose.yaml --set '*.output=type=image,compression=uncompressed' \
-            --set api.tags=my-app-api --set web.tags=my-app-web
-          docker compose up --no-build --wait --wait-timeout 300
+          docker compose up --build --wait --wait-timeout 300
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error http://localhost:4200/ | grep '<title>My App</title>'
       - if: failure()
@@ -220,7 +190,7 @@ jobs:
   # The one check of this workflow to require for a merge, like the one in ci.yml.
   passed:
     name: CLI passed
-    needs: [changes, project, api-tests, start, files]
+    needs: [changes, project, start, files]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

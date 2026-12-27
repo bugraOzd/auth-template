@@ -185,7 +185,7 @@ it.each(WEB_APPS)('changes no code of the apps for a mail server (%s)', (web) =>
   expect(smtp.size).toBe(mailpit.size);
 });
 
-// So cli.yml runs the API tests only once for each choice of providers.
+// So the choice `api` in cli.yml tests one project for each choice of providers.
 it.each(COMBINATIONS)('has an API that depends only on the providers: $title', ({ options }) => {
   const apiOf = (files: Files) =>
     [...files]
