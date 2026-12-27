@@ -1,4 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { MemoryRouter, type RouteObject, useLocation, useRoutes } from 'react-router';
 import type { Me } from './api/models';
 import { authRoutes } from './routes';
@@ -59,7 +60,10 @@ export function open(url: string, extraRoutes: RouteObject[] = []) {
   let address = '';
   function Routes() {
     const { pathname, search, hash } = useLocation();
-    address = pathname + search + hash;
+    // Not while rendering: React may still be working on a page that is not on the screen yet.
+    useLayoutEffect(() => {
+      address = pathname + search + hash;
+    });
     return useRoutes([{ path: '/', element: <h1>Start page</h1> }, ...extraRoutes, ...authRoutes]);
   }
   cleanup();
