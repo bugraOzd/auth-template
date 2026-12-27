@@ -124,7 +124,7 @@ DoD: Playwright covers register-verify-login, reset password, admin role assignm
 DoD: a fresh clone reaches a working login in under 5 minutes following only the README (timed once, number reported honestly).
 
 ### Phase 8: CLI
-`packages/cli`, to be published as `create-auth-starter`. Interactive and flag mode: project name, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
+`packages/cli`, published on npm as `create-auth-starter`. Interactive and flag mode: project name, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
 DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other two choices. The matrix is started by hand, before merging a change that affects created projects and before a release.
 
 ### Phase 9: Polish
