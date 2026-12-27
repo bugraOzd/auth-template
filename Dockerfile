@@ -58,5 +58,7 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine AS web-production
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 ENV API_HOST=api:3000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+ARG WEB_APP=web
+COPY apps/${WEB_APP}/nginx-style-src.conf /etc/nginx/style-src.conf
 COPY --from=web-build /repo/web-dist /usr/share/nginx/html
 EXPOSE 8080

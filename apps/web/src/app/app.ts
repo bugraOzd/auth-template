@@ -16,7 +16,9 @@ import { ColorSchemeSetting } from './ui/color-scheme-setting';
       <main>
         <h1>{{ appName }}</h1>
         <p class="error" role="alert">The server cannot be reached.</p>
-        <button type="button" (click)="reload()">Try again</button>
+        <button type="button" [attr.aria-disabled]="trying() ? true : null" (click)="tryAgain()">
+          {{ trying() ? 'Trying…' : 'Try again' }}
+        </button>
       </main>
     } @else {
       <a class="skip" href="#main" (click)="skipToContent($event)">Skip to content</a>
@@ -67,6 +69,7 @@ export class App {
   protected readonly appName = APP_NAME;
   protected readonly session = inject(Session);
   protected readonly logoutError = signal('');
+  protected readonly trying = signal(false);
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
 
   constructor() {
@@ -100,7 +103,11 @@ export class App {
     }
   }
 
-  protected reload(): void {
-    location.reload();
+  /** The guard of the page has waited, so the page opens as soon as the API answers. */
+  protected async tryAgain(): Promise<void> {
+    if (this.trying()) return;
+    this.trying.set(true);
+    await this.session.start();
+    this.trying.set(false);
   }
 }

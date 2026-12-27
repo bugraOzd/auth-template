@@ -8,6 +8,7 @@ export function keepWebApp(project: Project, web: WebApp): void {
   removeChoice(project);
   if (web === 'react') keepReact(project);
   else keepAngular(project);
+  keepStyleRule(project);
   keepInstructions(project, web);
 }
 
@@ -43,7 +44,7 @@ function keepReact(project: Project): void {
 
   const styles = 'e2e/tests/auth-styles.spec.ts';
   project.removeLines(styles, "from '../playwright.config'", 1);
-  project.removeLines(styles, 'test.skip(', 1);
+  project.removeLines(styles, 'test.skip(', 2);
   project.replace(styles, '{ existsSync, readFileSync }', '{ readFileSync }');
   project.replace(
     styles,
@@ -56,6 +57,19 @@ function keepReact(project: Project): void {
   project.replaceEverywhere('web-react', 'web');
 }
 
+/** Writes the style rule of the kept web app into the policy, instead of including a file with it. */
+function keepStyleRule(project: Project): void {
+  const file = 'apps/web/nginx-style-src.conf';
+  const [, comment, rule] = /^(# .+)\nset \$style_src "(.+)";\n$/.exec(project.read(file)) ?? [];
+  if (!comment || !rule) throw new Error(`${file} is not a comment and a rule`);
+  project.remove(file);
+  project.removeLines('Dockerfile', 'nginx-style-src.conf', 1);
+  const nginx = 'nginx.conf.template';
+  project.removeLines(nginx, 'include /etc/nginx/style-src.conf;', 1);
+  project.replace(nginx, '# Sets $style_src, which differs between the web apps.', comment);
+  project.replace(nginx, '$style_src', rule);
+}
+
 function removeRootDependency(project: Project, name: string): void {
   project.removeLines('package.json', `"${name}"`, 1);
   removeLockedDependency(project, '.', name);
@@ -64,7 +78,7 @@ function removeRootDependency(project: Project, name: string): void {
 /** Removes the variable WEB_APP, which chooses the web app in the template. */
 function removeChoice(project: Project): void {
   project.removeLines('Dockerfile', '# The folder in apps/ of the web app to use', 1);
-  project.removeLines('Dockerfile', 'ARG WEB_APP', 1);
+  project.removeLines('Dockerfile', 'ARG WEB_APP', 2);
   project.replaceAll('Dockerfile', '${WEB_APP}', 'web');
 
   for (const path of ['compose.yaml', 'compose.production.yaml']) {

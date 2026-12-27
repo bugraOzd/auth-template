@@ -8,24 +8,26 @@ export function startSession(): void {
 
 /**
  * All tabs share the cookies. When someone logs in or out in one tab, the others would go on to
- * show the previous user while they act as the new one, so they load again.
+ * show the previous user while they act as the new one, so they ask the API again. They do not reload:
+ * that would lose the work on pages that need no login.
  */
 function syncTabs(): void {
   const channel = new BroadcastChannel('auth-user');
-  /** Undefined until the API has answered, null for a guest. */
+  /** Undefined while it is not known, null for a guest. */
   const currentId = () => {
     const { user } = session.getState();
     return user === undefined ? undefined : (user?.id ?? null);
   };
-  let announced: string | null | undefined;
+  /** What this tab has told the others, or heard from them. They need no echo of it. */
+  let announced: unknown;
   session.subscribe(() => {
     const userId = currentId();
-    if (userId === announced) return;
+    if (userId === undefined || userId === announced) return;
     announced = userId;
     channel.postMessage(userId);
   });
   channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-    const userId = currentId();
-    if (userId !== undefined && data !== userId) location.reload();
+    announced = data;
+    if (data !== currentId()) void session.recheck();
   };
 }

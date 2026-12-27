@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
+import { Session } from '../session/session';
 
 describe('account pages', () => {
   let http: HttpTestingController;
@@ -19,6 +20,9 @@ describe('account pages', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    const loaded = TestBed.inject(Session).load();
+    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await loaded;
     harness = await RouterTestingHarness.create();
   });
 

@@ -21,3 +21,6 @@ export class NotFound {}
   `,
 })
 export class Forbidden {}
+
+@Component({ selector: 'app-empty', template: '' })
+export class Empty {}

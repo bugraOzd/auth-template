@@ -39,12 +39,12 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Client IP behind proxies | `TRUST_PROXY_HOPS`, the number of proxies that add to `X-Forwarded-For`. 0 by default, which ignores the header | Trusting the header without knowing the proxies would let clients invent an address and get around the rate limits. A default of 0 fails on the safe side |
 | First start | In development, every start of the API container applies migrations and runs the seed. In production, both are a separate step with its own image | One command to try it. In production, several instances must not migrate at the same time, and the API image has no Prisma CLI |
 | Production images | nginx serves the built web app and passes `/api` on. The API image has no development dependencies. Neither runs as root. TLS is up to the deployment | One origin, as the cookies need it |
-| Headers of the web app | CSP with scripts from the same origin only, inline styles allowed | Angular adds component styles as inline style elements. Without this, a component with styles would work in development and break in production |
+| Headers of the web app | CSP with scripts and styles from the same origin only. Inline styles are allowed for the Angular app and not for the React app | Angular adds component styles as inline style elements. Without this, a component with styles would work in development and break in production. React needs no exception |
 | API docs | `@nestjs/swagger` at `/api/docs`, generated from the zod schemas that validate requests. `API_DOCS_ENABLED` decides, by default off in production. Served without a login, and with a CSP of their own that allows inline styles but no inline scripts | One description cannot differ from the other. An attacker gets no list of routes from a deployment that did not ask for it |
 | Vulnerable dependencies | `pnpm audit` fails CI from moderate severity on, also weekly. Fixes come as updates or overrides | Advisories appear without a change in the repository |
 | Who is logged in, for the web app | `GET /api/auth/me` returns the permissions and linked providers, `GET /api/auth/providers` the providers that are turned on. The web app uses them only to decide what to show | Two lists in two places would drift apart. The API checks every request anyway |
 | Refresh in several tabs | One tab refreshes at a time (Web Locks API), and asks first whether another one has done it. The API has no grace period | A grace period would also help a thief. Needs https or localhost, like the lock itself |
-| Login or logout in another tab | The other tabs load again | They would show the previous user while acting as the new one |
+| Login or logout in another tab | The other tabs forget the user at once and ask the API again. Pages that need a login close and open again, others stay as they are. No tab reloads | They would show the previous user while acting as the new one. A reload would also lose what is not saved on a page for everyone |
 | Opening a verification link | The page asks for a click. The token is removed from the address | Mail scanners that open links must not verify an address. Costs one click |
 | Password fields | One field with "show" instead of typing it twice | Allows password managers and pasting, and shows typing mistakes |
 | Look of the web app | Colors and fonts are CSS variables in `theme`, next to the logo. The name is the `<title>` of `index.html`. No theme editor and no set of themes | Each is changed in one place. The folder does not depend on a framework, so both web apps use it |
@@ -137,7 +137,7 @@ DoD: Playwright covers the choice, that it is applied without waiting for the ap
 
 ### Phase 11: React web app
 A second web app in `apps/web-react` with the pages and behavior of the Angular app: login, register, verify, forgot/reset, social buttons, profile, admin pages, route guards, theming.
-- Session handling follows the same rules: no tokens in JavaScript, one refresh at a time across tabs, one retry after a 401, tabs load again when the user changes, return addresses only inside the app.
+- Session handling follows the same rules: no tokens in JavaScript, one refresh at a time across tabs, one retry after a 401, tabs ask the API again when the user changes, return addresses only inside the app.
 - It uses the theme of phase 10, which moves to a place that both web apps read.
 - Docker Compose and the production images work with either web app.
 - The CLI asks for the web app (`--web angular` or `--web react`, Angular by default) and removes the other one with its dependencies.
