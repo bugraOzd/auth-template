@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { authGuard, guestGuard, requirePermission } from './session/guards';
-import { Forbidden, NotFound } from './ui/message-pages';
+import { Empty, Forbidden, NotFound } from './ui/message-pages';
 
 export const routes: Routes = [
   {
@@ -63,5 +63,7 @@ export const routes: Routes = [
     loadComponent: () => import('./admin/audit').then((m) => m.Audit),
   },
   { path: 'forbidden', title: 'No access', component: Forbidden },
+  // In place of a page while it is not known who is logged in, see session/tab-sync.ts.
+  { path: 'checking', component: Empty },
   { path: '**', title: 'Page not found', component: NotFound },
 ];

@@ -3,9 +3,9 @@ import { api, onSessionEnded } from '../api/client';
 import type { Me } from '../api/models';
 
 export interface SessionState {
-  /** Null for a guest. Undefined until the API has answered for the first time. */
+  /** Null for a guest. Undefined while it is not known, for example until the API has answered. */
   user: Me | null | undefined;
-  /** True when the first question to the API failed, so nothing is known about the user. */
+  /** True when the API could not be asked, so nothing is known about the user. */
   unavailable: boolean;
   /** Why there is no user any more. The login page resets it. */
   endedBy: 'logout' | 'expiry' | null;
@@ -15,6 +15,8 @@ export interface SessionState {
 class Session {
   private state: SessionState = { user: undefined, unavailable: false, endedBy: null };
   private readonly listeners = new Set<() => void>();
+  /** The last question to the API about the user. */
+  private loading: Promise<void> | null = null;
 
   readonly getState = (): SessionState => this.state;
 
@@ -25,7 +27,7 @@ class Session {
     };
   };
 
-  /** For the start of the app. Never rejects, because the app must start in any case. */
+  /** For the start of the app, and to try again. Never rejects: the app must start in any case. */
   async start(): Promise<void> {
     try {
       await this.load();
@@ -34,20 +36,33 @@ class Session {
     }
   }
 
-  /** Asks the API who is logged in. */
-  async load(): Promise<void> {
-    try {
-      this.update({ user: await api.get<Me>('/api/auth/me'), endedBy: null });
-    } catch (error) {
-      if (!isUnauthorized(error)) throw error;
-      this.update({ user: null });
-    }
+  /**
+   * Asks the API who is logged in. If it is asked again before it has answered, only the last answer
+   * counts, because someone may have logged in or out in between.
+   */
+  load(): Promise<void> {
+    const loading: Promise<void> = this.ask().then(
+      (change) => {
+        if (this.loading !== loading) return this.loading ?? undefined;
+        this.update({ ...change, unavailable: false });
+        return undefined;
+      },
+      (error: unknown) => {
+        if (this.loading !== loading) return this.loading ?? undefined;
+        throw error;
+      },
+    );
+    this.loading = loading;
+    return loading;
   }
 
-  /** Like `load`, but expects that the session may be gone. */
+  /**
+   * For when the session may be gone or belong to someone else. Forgets the user at once, so that no
+   * page shows the previous one until the API has answered. Never rejects.
+   */
   async recheck(): Promise<void> {
-    this.update({ user: null });
-    await this.load();
+    this.update({ user: undefined, unavailable: false, endedBy: null });
+    await this.start();
   }
 
   async login(credentials: { email: string; password: string }): Promise<void> {
@@ -57,6 +72,7 @@ class Session {
 
   async logout(): Promise<void> {
     await api.post('/api/auth/logout');
+    this.loading = null;
     this.update({ user: null, endedBy: 'logout' });
   }
 
@@ -67,6 +83,15 @@ class Session {
 
   forgetEnd(): void {
     if (this.state.endedBy) this.update({ endedBy: null });
+  }
+
+  private async ask(): Promise<Partial<SessionState>> {
+    try {
+      return { user: await api.get<Me>('/api/auth/me'), endedBy: null };
+    } catch (error) {
+      if (!isUnauthorized(error)) throw error;
+      return { user: null };
+    }
   }
 
   private update(change: Partial<SessionState>): void {

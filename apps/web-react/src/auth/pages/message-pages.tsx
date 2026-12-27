@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
+import { session } from '../session/session';
 import { Page } from '../ui/page';
 
 export function NotFound() {
@@ -24,18 +26,21 @@ export function Forbidden() {
 
 /** Instead of a page that needs to know who is logged in, when that is unknown. */
 export function Unavailable() {
+  const [trying, setTrying] = useState(false);
+  // Without a reload, which would lose what other parts of the app have not saved.
+  const tryAgain = async () => {
+    if (trying) return;
+    setTrying(true);
+    await session.start();
+    setTrying(false);
+  };
   return (
     <Page title="Not available">
       <p className="error" role="alert">
         The server cannot be reached.
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          location.reload();
-        }}
-      >
-        Try again
+      <button type="button" aria-disabled={trying || undefined} onClick={() => void tryAgain()}>
+        {trying ? 'Trying…' : 'Try again'}
       </button>
     </Page>
   );

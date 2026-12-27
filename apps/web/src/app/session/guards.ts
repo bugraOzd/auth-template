@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { type CanActivateFn, RedirectCommand, Router } from '@angular/router';
+import { type CanActivateFn, RedirectCommand, Router, type UrlTree } from '@angular/router';
 import type { Permission } from '../api/models';
 import { Session } from './session';
 
@@ -8,24 +8,36 @@ import { Session } from './session';
  */
 
 /** For pages that need a login. Comes back to the page afterwards. */
-export const authGuard: CanActivateFn = (_route, { url }) => {
-  if (inject(Session).user()) return true;
-  const queryParams = url === '/' ? {} : { returnUrl: url };
-  return inject(Router).createUrlTree(['/login'], { queryParams });
+export const authGuard: CanActivateFn = async (_route, { url }) => {
+  const session = inject(Session);
+  const router = inject(Router);
+  await session.whenKnown();
+  return session.user() ? true : loginPage(router, url);
 };
 
+function loginPage(router: Router, url: string): UrlTree {
+  const queryParams = url === '/' ? {} : { returnUrl: url };
+  return router.createUrlTree(['/login'], { queryParams });
+}
+
 /** For pages that make no sense while logged in. */
-export const guestGuard: CanActivateFn = () =>
-  !inject(Session).user() || inject(Router).createUrlTree(['/']);
+export const guestGuard: CanActivateFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  await session.whenKnown();
+  return !session.user() || router.createUrlTree(['/']);
+};
 
 export const requirePermission =
   (permission: Permission): CanActivateFn =>
-  (route, state) => {
+  async (_route, { url }) => {
     const session = inject(Session);
-    if (!session.user()) return authGuard(route, state);
+    const router = inject(Router);
+    await session.whenKnown();
+    if (!session.user()) return loginPage(router, url);
     if (session.can(permission)) return true;
     // Keeps the address, so that the user sees which page was refused.
-    return new RedirectCommand(inject(Router).createUrlTree(['/forbidden']), {
+    return new RedirectCommand(router.createUrlTree(['/forbidden']), {
       skipLocationChange: true,
     });
   };
