@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rmdir, unlink } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { UsageError } from './options.ts';
 import type { Files } from './project.ts';
@@ -35,11 +35,46 @@ export async function requireEmpty(directory: string): Promise<void> {
   }
 }
 
-export async function writeProject(directory: string, files: Files): Promise<void> {
-  for (const [path, content] of files) {
-    const target = join(directory, path);
-    await mkdir(dirname(target), { recursive: true });
-    // .env has secrets, so other users of the machine must not read it.
-    await writeFile(target, content, { flag: 'wx', mode: path === '.env' ? 0o600 : 0o666 });
+/** Leaves nothing behind when it fails or is aborted. */
+export async function writeProject(
+  directory: string,
+  files: Files,
+  signal?: AbortSignal,
+): Promise<void> {
+  /** In the order in which they were made. */
+  const made: { path: string; remove: (path: string) => Promise<void> }[] = [];
+  const makeFolder = async (path: string): Promise<void> => {
+    try {
+      await mkdir(path);
+      made.push({ path, remove: rmdir });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'EEXIST') return;
+      if (code !== 'ENOENT') throw error;
+      await makeFolder(dirname(path));
+      await makeFolder(path);
+    }
+  };
+  try {
+    for (const [path, content] of files) {
+      signal?.throwIfAborted();
+      const target = join(directory, path);
+      await makeFolder(dirname(target));
+      // .env has secrets, so other users of the machine must not read it.
+      const file = await open(target, 'wx', path === '.env' ? 0o600 : 0o666);
+      made.push({ path: target, remove: unlink });
+      try {
+        await file.writeFile(content);
+      } finally {
+        await file.close();
+      }
+    }
+    signal?.throwIfAborted();
+  } catch (error) {
+    for (const { path, remove } of made.reverse()) {
+      // A folder that has got other files in the meantime stays.
+      await remove(path).catch(() => undefined);
+    }
+    throw error;
   }
 }

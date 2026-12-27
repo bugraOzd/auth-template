@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -42,5 +42,29 @@ describe('files', () => {
     await expect(requireEmpty(join(directory, 'mine.txt'))).rejects.toThrow('is a file');
     const files = new Map([['mine.txt', Buffer.from('new')]]);
     await expect(writeProject(directory, files)).rejects.toThrow('EEXIST');
+    expect(await readFile(join(directory, 'mine.txt'), 'utf8')).toBe('mine');
+  });
+
+  it('do not stay when writing them fails or is cancelled', async () => {
+    const files = new Map([
+      ['package.json', Buffer.from('{}')],
+      ['apps/api/main.ts', Buffer.from('code')],
+      ['mine/note.txt', Buffer.from('new')],
+      ['mine.txt', Buffer.from('new')],
+    ]);
+    await mkdir(join(directory, 'mine'));
+    await writeFile(join(directory, 'mine.txt'), 'mine');
+    await expect(writeProject(directory, files)).rejects.toThrow('EEXIST');
+    expect((await readdir(directory)).sort()).toEqual(['mine', 'mine.txt']);
+
+    let checks = 0;
+    const signal = {
+      throwIfAborted() {
+        if (++checks === 3) throw new Error('cancelled');
+      },
+    } as AbortSignal;
+    const target = join(directory, 'work/new');
+    await expect(writeProject(target, files, signal)).rejects.toThrow('cancelled');
+    expect((await readdir(directory)).sort()).toEqual(['mine', 'mine.txt']);
   });
 });
