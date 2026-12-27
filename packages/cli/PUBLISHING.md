@@ -37,7 +37,7 @@ Only needed once.
    npx pnpm@12.30.1 install --frozen-lockfile
    ```
 
-3. Test all 16 kinds of projects, because pull requests only check their files. On GitHub, open "Actions", "CLI", "Run workflow" and choose `main` and `all`. Continue when it has passed. From the command line, `gh workflow run cli.yml --ref main --field projects=all` does the same.
+3. Test all 16 kinds of projects, because pull requests test only 4 of them. The merge of a change that affects them starts this by itself, so look there first. On GitHub, open "Actions", "CLI", "Run workflow" and choose `main` and `all`. Continue when it has passed. From the command line, `gh workflow run cli.yml --ref main --field projects=all` does the same.
 4. Log in and look at what would be published. `npm publish` builds the package first, also with `--dry-run` (`prepack`).
 
    ```bash

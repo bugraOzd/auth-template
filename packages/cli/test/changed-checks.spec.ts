@@ -12,9 +12,11 @@ const ONLY_FORMAT = {
   compose: 'false',
   production: 'false',
   'project-files': 'false',
+  projects: 'false',
   build: '',
-  browser: '',
-  image: '',
+  'browser-tests': '[]',
+  browser: '[]',
+  image: '[]',
 };
 const EVERYTHING = {
   format: 'true',
@@ -23,20 +25,24 @@ const EVERYTHING = {
   compose: 'true',
   production: 'true',
   'project-files': 'true',
+  projects: 'true',
   build:
     '--filter ./apps/api --filter ./apps/web --filter ./apps/web-react --filter ./packages/cli',
-  browser: 'web web-react',
-  image: 'web web-react',
+  'browser-tests': '["web","web-react"]',
+  browser: '["web","web-react"]',
+  image: '["web","web-react"]',
 };
 const FOR_ANGULAR = {
   ...ONLY_FORMAT,
   'project-files': 'true',
+  projects: 'true',
   code: 'true',
   compose: 'true',
   production: 'true',
-  build: '--filter ./apps/api --filter ./apps/web',
-  browser: 'web',
-  image: 'web',
+  build: '--filter ./apps/web',
+  'browser-tests': '["web"]',
+  browser: '["web"]',
+  image: '["web"]',
 };
 
 const outputs = (files: string[] | null, on: 'pull-request' | 'main' = 'pull-request') =>
@@ -71,10 +77,12 @@ describe('a pull request', () => {
       {
         ...ONLY_FORMAT,
         'project-files': 'true',
+        projects: 'true',
         code: 'true',
-        build: '--filter ./apps/api --filter ./apps/web-react',
-        browser: 'web-react',
-        image: 'web-react',
+        build: '--filter ./apps/web-react',
+        'browser-tests': '["web-react"]',
+        browser: '["web-react"]',
+        image: '["web-react"]',
       },
     ],
     [
@@ -82,7 +90,7 @@ describe('a pull request', () => {
       {
         ...EVERYTHING,
         build: '--filter ./apps/api',
-        browser: '',
+        browser: '[]',
       },
     ],
     [
@@ -90,7 +98,7 @@ describe('a pull request', () => {
       {
         ...EVERYTHING,
         'api-tests': 'false',
-        build: '--filter ./apps/api --filter ./apps/web --filter ./apps/web-react',
+        build: '--filter ./apps/web --filter ./apps/web-react',
       },
     ],
     [
@@ -98,10 +106,11 @@ describe('a pull request', () => {
       {
         ...ONLY_FORMAT,
         'project-files': 'true',
+        projects: 'true',
         code: 'true',
-        build: '--filter ./apps/api',
-        browser: 'web web-react',
-        image: 'web web-react',
+        'browser-tests': '["web","web-react"]',
+        browser: '["web","web-react"]',
+        image: '["web","web-react"]',
       },
     ],
     ['e2e/screenshots/capture.spec.ts', { ...ONLY_FORMAT, code: 'true' }],
@@ -110,6 +119,7 @@ describe('a pull request', () => {
       {
         ...ONLY_FORMAT,
         'project-files': 'true',
+        projects: 'true',
         code: 'true',
         build: '--filter ./packages/cli',
       },
@@ -121,8 +131,9 @@ describe('a pull request', () => {
         compose: 'true',
         production: 'true',
         'project-files': 'true',
-        build: '--filter ./apps/api',
-        image: 'web web-react',
+        projects: 'true',
+        'browser-tests': '["web","web-react"]',
+        image: '["web","web-react"]',
       },
     ],
     [
@@ -131,11 +142,14 @@ describe('a pull request', () => {
         ...ONLY_FORMAT,
         production: 'true',
         'project-files': 'true',
-        build: '--filter ./apps/api',
-        image: 'web web-react',
+        'browser-tests': '["web","web-react"]',
+        image: '["web","web-react"]',
       },
     ],
-    ['compose.yaml', { ...ONLY_FORMAT, compose: 'true', 'project-files': 'true' }],
+    [
+      'compose.yaml',
+      { ...ONLY_FORMAT, compose: 'true', 'project-files': 'true', projects: 'true' },
+    ],
     ['compose.production.yaml', { ...ONLY_FORMAT, production: 'true', 'project-files': 'true' }],
   ])('runs what depends on %s', (file, expected) => {
     expect(outputs([file])).toEqual(expected);
@@ -160,8 +174,8 @@ describe('a pull request', () => {
     expect(outputs(['compose.yaml', 'README.md'])).toEqual(outputs(['compose.yaml']));
     expect(outputs([ANGULAR, REACT])).toMatchObject({
       'api-tests': 'false',
-      browser: 'web web-react',
-      image: 'web web-react',
+      browser: '["web","web-react"]',
+      image: '["web","web-react"]',
     });
   });
 

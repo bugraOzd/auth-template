@@ -125,7 +125,7 @@ DoD: a fresh clone reaches a working login in under 5 minutes following only the
 
 ### Phase 8: CLI
 `packages/cli`, published on npm as `create-auth-starter`. Interactive and flag mode: project name, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
-DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other two choices. The matrix is started by hand, before merging a change that affects created projects and before a release.
+DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other two choices. For a change that affects created projects, a pull request runs 4 of the 16 combinations, and `main` runs all of them after the merge.
 
 ### Phase 9: Polish
 GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
