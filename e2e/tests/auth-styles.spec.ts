@@ -33,6 +33,31 @@ const stylesOf = (page: Page, selector: string) =>
     selector,
   );
 
+test('the auth pages keep their spacing in an app that removes the space of the browser', async ({
+  page,
+}) => {
+  test.skip(!existsSync(CSS), 'The Angular app has one stylesheet for everything.');
+  const spacing = () =>
+    page.evaluate(() =>
+      // Only what the pages use: no list without a class, and no checkbox outside of a label.
+      [...document.querySelectorAll('.auth *:not(ul:not([class]), form > [type=checkbox])')].map(
+        (element) => {
+          const { margin, padding } = getComputedStyle(element);
+          return `${element.tagName}.${element.className}: ${margin}, ${padding}`;
+        },
+      ),
+    );
+  const css = readFileSync(CSS, 'utf8');
+  await page.setContent(`<!doctype html><div class="auth">${elements(css)}</div>`);
+  await page.addStyleTag({ content: css });
+  const before = await spacing();
+  expect(before.length).toBeGreaterThan(40);
+  await page.addStyleTag({
+    content: '*, ::before, ::after { margin: 0; padding: 0; } p { margin: 0; }',
+  });
+  expect(await spacing()).toEqual(before);
+});
+
 test('the styles of the auth pages change nothing outside them', async ({ page }) => {
   test.skip(!existsSync(CSS), 'The Angular app has one stylesheet for everything.');
   const css = readFileSync(CSS, 'utf8');
