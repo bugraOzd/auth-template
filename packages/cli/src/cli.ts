@@ -1,19 +1,17 @@
 #!/usr/bin/env node
+import { intro, outro } from '@clack/prompts';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { readTemplate, requireEmpty, writeProject } from './disk.ts';
 import { generate } from './generate.ts';
-import { type Flags, HELP, type Options, parseFlags, projectName, UsageError } from './options.ts';
-import { completeOptions } from './prompts.ts';
+import { HELP, type Options, parseFlags, projectName, UsageError } from './options.ts';
+import { Cancelled, completeOptions } from './prompts.ts';
 
 const say = (text: string) => {
   console.log(text);
 };
-
-class Cancelled extends Error {}
 
 async function main(args: string[]): Promise<void> {
   const flags = parseFlags(args);
@@ -32,12 +30,22 @@ async function main(args: string[]): Promise<void> {
     projectName(flags.directory);
     await requireEmpty(resolve(flags.directory));
   }
-  const { directory, options } = await collectOptions(flags);
+  if (!flags.yes && !(process.stdin.isTTY && process.stdout.isTTY)) {
+    throw new UsageError('There is no terminal to ask questions in. Use --yes, see --help');
+  }
+  if (!flags.yes) intro('create-auth-starter');
+  const { directory, options } = await completeOptions(flags);
+  if (!flags.yes) outro(`Creating ${options.name}`);
   const target = resolve(directory);
   await requireEmpty(target);
 
   const template = await readTemplate(fileURLToPath(new URL('template/', import.meta.url)));
-  await writeProject(target, generate(template, options));
+  // Ctrl+C from here on. The installation gets it from the terminal itself.
+  const interrupted = new AbortController();
+  process.on('SIGINT', () => {
+    interrupted.abort(new Cancelled());
+  });
+  await writeProject(target, generate(template, options), interrupted.signal);
   say(`\nCreated ${options.name} in ${target}`);
 
   const pnpm = pnpmOf(template);
@@ -50,31 +58,6 @@ async function main(args: string[]): Promise<void> {
     }
   }
   say(nextSteps(directory, options, flags.install ? null : pnpm));
-}
-
-async function collectOptions(flags: Flags) {
-  if (flags.yes) return completeOptions(flags, null, say);
-  if (!process.stdin.isTTY) {
-    throw new UsageError('There is no terminal to ask questions in. Use --yes, see --help');
-  }
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const closed = new AbortController();
-  terminal.on('close', () => {
-    closed.abort();
-  });
-  try {
-    return await completeOptions(
-      flags,
-      (question) => terminal.question(question, { signal: closed.signal }),
-      say,
-    );
-  } catch (error) {
-    // Ctrl+C or Ctrl+D
-    if (closed.signal.aborted) throw new Cancelled();
-    throw error;
-  } finally {
-    terminal.close();
-  }
 }
 
 /** The version that package.json of the template pins, for example `pnpm@1.2.3`. */
