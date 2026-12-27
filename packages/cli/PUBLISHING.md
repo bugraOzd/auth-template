@@ -1,6 +1,8 @@
 # Publishing
 
-`create-auth-starter` is published by hand from a computer. The repository should be public first, for two reasons:
+`create-auth-starter` is published by hand from a computer. Version 0.1.0 was the first, on 27 December 2026. For a new version, start with [step 3](#3-publish).
+
+The repository should be public first, for two reasons:
 
 - The README on npm links to the repository. While that is private, everyone else gets "404 Not Found" for these links, and for those in the created projects.
 - Nobody could use the form for reporting vulnerabilities.
@@ -25,9 +27,7 @@ Only needed once.
 
 ## 3. Publish
 
-The name was free on 26 December 2026. npm only decides when publishing, and it also refuses names that differ from an existing one only in punctuation.
-
-1. Set the version in `package.json` and commit it. A version can never be used twice, not even after it was removed. The first one is already set.
+1. Set the version in `package.json` and commit it. A version can never be used twice, not even after it was removed.
 2. Start from the current `main`, without local changes and with passing checks on GitHub. The package contains the files that Git tracks, as they are on disk, so `git status --short` must print nothing.
 
    ```bash
@@ -52,15 +52,13 @@ The name was free on 26 December 2026. npm only decides when publishing, and it 
    npm publish
    ```
 
-6. Try it in an empty directory outside the repository:
+6. Wait until `npm view create-auth-starter version` shows the new version. The first publish took about three minutes, and npm showed the placeholder `0.0.0-stage` until then. For a short time after that, the download still failed with a 404. Then try it in an empty directory outside the repository:
 
    ```bash
    npx create-auth-starter@latest my-app
    cd my-app
    docker compose up --wait
    ```
-
-7. After the first time, replace the build steps with `npx create-auth-starter` under "Create a project" in the main README and in step 4 of `docs/ai-setup.md`. The status at the top of the README also says that it is not on npm yet.
 
 ## If something is wrong
 

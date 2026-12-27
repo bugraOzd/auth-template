@@ -31,21 +31,19 @@ The name can have at most 40 lowercase letters, digits and hyphens, and starts w
 
 ## 3. Check the machine
 
-- `node --version` is allowed by `engines` in `package.json`.
+- `node --version` is 22.22.3, 24.15 or 26, or a later version of these lines.
 - `docker info` works. If not, ask the user to start Docker.
 - The ports 4200, 3000, 5432, 8025 and 1025 are free. If one is taken, find out by what. Do not stop programs of the user.
 
 ## 4. Create it
 
-`create-auth-starter` is not on npm yet, so `npx create-auth-starter` does not work. Do not try `npx create-auth-template` instead: that is a project of someone else. Build the tool in a clone of this repository:
+`create-auth-starter` is on npm, so you need no clone of this repository. Do not run `npx create-auth-template` instead: that is a project of someone else. For example:
 
 ```bash
-npx pnpm@12.30.1 install
-npx pnpm@12.30.1 --filter ./packages/cli build
-node packages/cli/dist/cli.js ../my-app --yes --web react --providers google,github --admin-ui
+npx --yes create-auth-starter my-app --yes --web react --providers google,github --admin-ui
 ```
 
-`--yes` uses the default for everything that has no flag. Without it, the tool asks questions and needs a terminal. It also installs the packages, and writes `.env` with random secrets.
+The first `--yes` lets npx download the tool without asking. The second one is for the tool and uses the default for everything that has no flag. Without it, the tool asks questions and needs a terminal. It also installs the packages, and writes `.env` with random secrets.
 
 ## 5. Start it
 

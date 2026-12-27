@@ -4,7 +4,7 @@ A secure-by-default authentication and authorization template. Set your database
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 13 are built: the API and both web apps have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool creates a project with only the parts you choose. It is not on npm yet. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 13 are built: the API and both web apps have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool, `create-auth-starter` on npm, creates a project with only the parts you choose. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -102,21 +102,19 @@ The Angular app runs by default. For the React app, set `WEB_APP=web-react`. Doc
 
 ## Create a project
 
-`packages/cli` creates a project from this template. It is not published to npm yet, so build it from a clone first:
+`create-auth-starter` creates a project from this template. It needs Node.js 22.22.3, 24.15 or 26 (or a later version of these lines), but no clone of this repository:
 
 ```bash
-pnpm install
-pnpm --filter ./packages/cli build
-node packages/cli/dist/cli.js ../my-app
+npx create-auth-starter my-app
 ```
 
 It asks for the web app, Angular or React, the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
 
 ### With an AI assistant
 
-Give an AI coding assistant this task, with the path or address of your clone:
+Give an AI coding assistant this task:
 
-> Read docs/ai-setup.md in `<this repository>` and create a project from it. Ask me the questions listed there first.
+> Read https://github.com/bugraOzd/auth-template/blob/main/docs/ai-setup.md and create a project from it. Ask me the questions listed there first.
 
 [That guide](docs/ai-setup.md) covers new projects only. For an existing React app, there is [another one](docs/add-to-react-app.md), and nothing merges the code automatically. The created project has an `AGENTS.md` with its commands, guides and security rules. Claude Code reads it through `CLAUDE.md`. The commands in both files were tried on one Mac, but no assistant has done the whole task from them yet.
 
