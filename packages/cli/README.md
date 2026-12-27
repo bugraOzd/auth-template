@@ -12,7 +12,20 @@ Login with real Google and GitHub keys and a deployment on a public server have 
 
 ## Options
 
-It asks for everything that no flag answers. `--yes` uses the defaults instead.
+Without flags, it asks for the name of the app and what to include. Choose the framework with the arrow keys and Enter, and answer yes or no with `y` or `n`, which needs no Enter. Enter alone takes the answer that is shown. Ctrl+C, Ctrl+D or Escape at a question ends it, and nothing is created.
+
+```text
+◇  App name
+│  my-app
+│
+◆  Frontend framework
+│  ● Angular
+│  ○ React
+│  ↑/↓ to navigate • Enter: confirm
+└
+```
+
+It does not ask for what a flag already answers. `--yes` asks nothing and uses the defaults for the rest. That is also the way to run it without a terminal, for example in CI.
 
 | Flag | Default | |
 |---|---|---|

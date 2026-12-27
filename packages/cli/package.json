@@ -1,6 +1,6 @@
 {
   "name": "create-auth-starter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Creates a NestJS and Angular or React project with login, email verification, password reset, social login and roles",
   "keywords": [
     "angular",
@@ -33,6 +33,9 @@
     "prepack": "node scripts/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

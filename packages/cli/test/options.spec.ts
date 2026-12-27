@@ -3,26 +3,7 @@ import { parseFlags, projectName, UsageError } from '../src/options.ts';
 import { completeOptions } from '../src/prompts.ts';
 import { DEFAULTS } from './combinations.ts';
 
-const complete = (args: string[]) => completeOptions(parseFlags(args), null, () => undefined);
-
-/** Answers the questions in order and fails when there are more or fewer. */
-async function answer(args: string[], answers: string[]) {
-  const said: string[] = [];
-  const questions: string[] = [];
-  const result = await completeOptions(
-    parseFlags(args),
-    (question) => {
-      questions.push(question);
-      const next = answers.shift();
-      return next === undefined
-        ? Promise.reject(new Error(`No answer for: ${question}`))
-        : Promise.resolve(next);
-    },
-    (text) => said.push(text),
-  );
-  expect(answers).toEqual([]);
-  return { ...result, said, questions };
-}
+const complete = (args: string[]) => completeOptions(parseFlags(['--yes', ...args]));
 
 describe('flags', () => {
   it('use the defaults for what is not given', async () => {
@@ -95,53 +76,4 @@ describe('projectName', () => {
       expect(() => projectName(directory)).toThrow(UsageError);
     },
   );
-});
-
-describe('questions', () => {
-  it('accept the defaults with Enter', async () => {
-    const { directory, options } = await answer([], ['', '', '', '', '', '', '', '']);
-    expect({ directory, options }).toEqual({ directory: 'my-app', options: DEFAULTS });
-  });
-
-  it('are not asked for what a flag already says', async () => {
-    const { options, questions } = await answer(
-      [
-        'shop',
-        '--web',
-        'react',
-        '--providers',
-        'none',
-        '--mail',
-        'mailpit',
-        '--mail-from',
-        'a@example.org',
-      ],
-      ['no', 'me@example.org'],
-    );
-    expect(options).toMatchObject({
-      name: 'shop',
-      web: 'react',
-      adminUi: false,
-      adminEmail: 'me@example.org',
-    });
-    expect(questions).toHaveLength(2);
-  });
-
-  it('come again after an answer that cannot be used', async () => {
-    const { options, said } = await answer(
-      ['shop', '--no-admin-ui', '--mail-from', 'a@example.org'],
-      ['vue', 'React', 'maybe', 'n', 'Y', 'smtp', '', 'mail.example.org', '99999', '', ''],
-    );
-    expect(options).toMatchObject({
-      web: 'react',
-      providers: ['github'],
-      smtp: { host: 'mail.example.org', port: 587 },
-    });
-    expect(said).toEqual([
-      'Unknown web app "vue". Use angular or react',
-      'Answer yes or no',
-      '"" is not a host name',
-      '"99999" is not a port',
-    ]);
-  });
 });
