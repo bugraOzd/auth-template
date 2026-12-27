@@ -16,6 +16,7 @@ const NOTHING = {
   browser: '',
   image: '',
   projects: '[]',
+  'admin-ui': '["--admin-ui","--no-admin-ui"]',
 };
 const EVERYTHING = {
   code: 'true',
@@ -29,6 +30,7 @@ const EVERYTHING = {
   browser: 'web web-react',
   image: 'web web-react',
   projects: '["angular","react"]',
+  'admin-ui': '["--admin-ui","--no-admin-ui"]',
 };
 const FOR_ANGULAR = {
   ...NOTHING,
@@ -87,6 +89,8 @@ describe('a pull request', () => {
         'project-files': 'false',
         build: '--filter ./apps/api',
         image: '',
+        projects: '["react"]',
+        'admin-ui': '["--admin-ui"]',
       },
     ],
     [
@@ -172,6 +176,13 @@ describe('a pull request', () => {
     });
   });
 
+  it('tests all projects of a web app that changes together with the API', () => {
+    expect(outputs([API, ANGULAR])).toMatchObject({
+      projects: '["angular"]',
+      'admin-ui': '["--admin-ui","--no-admin-ui"]',
+    });
+  });
+
   it.each([[null], [[]]])('runs everything without a list of files (%j)', (files) => {
     for (const mode of ['pull-request', 'main', 'rest', 'all'] as const) {
       expect(outputs(files, mode)).toEqual(EVERYTHING);
@@ -194,6 +205,8 @@ describe('main', () => {
     expect(outputs([ANGULAR], 'rest')).toMatchObject({ start: 'true', projects: '["react"]' });
     expect(outputs([REACT], 'rest')).toMatchObject({ start: 'false', projects: '["angular"]' });
     expect(outputs([API], 'rest')).toMatchObject({ start: 'false', projects: '[]' });
+    expect(outputs([API, 'README.md'], 'rest')).toMatchObject({ projects: '[]' });
+    expect(outputs([API, ANGULAR], 'rest')).toMatchObject({ projects: '["react"]' });
     expect(outputs(['pnpm-lock.yaml'], 'rest')).toEqual(NOTHING);
   });
 });

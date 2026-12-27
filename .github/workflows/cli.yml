@@ -2,6 +2,8 @@ name: CLI
 
 # A pull request runs what its changes can affect. After the merge, main runs what was left out, or
 # nothing if only documents changed. packages/cli/scripts/changed-checks.ts has the rules.
+# A change of only the API tests 4 of the 16 projects, also on main. Start this workflow by hand to
+# test all of them, for example before a release.
 on:
   push:
     branches: [main]
@@ -23,6 +25,7 @@ jobs:
     outputs:
       project-files: ${{ steps.changes.outputs.project-files }}
       projects: ${{ steps.changes.outputs.projects }}
+      admin-ui: ${{ steps.changes.outputs.admin-ui }}
       start: ${{ steps.changes.outputs.start }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +61,7 @@ jobs:
       matrix:
         web: ${{ fromJSON(needs.changes.outputs.projects) }}
         providers: ['google,github', google, github, none]
-        admin-ui: [--admin-ui, --no-admin-ui]
+        admin-ui: ${{ fromJSON(needs.changes.outputs.admin-ui) }}
     services:
       # Same as in ci.yml
       postgres:

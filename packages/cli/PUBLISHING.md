@@ -37,7 +37,8 @@ The name was free on 26 December 2026. npm only decides when publishing, and it 
    npx pnpm@12.30.1 install --frozen-lockfile
    ```
 
-3. Log in and look at what would be published. `npm publish` builds the package first, also with `--dry-run` (`prepack`).
+3. Test all 16 kinds of projects, because a change of only the API tests 4 of them. On GitHub, open "Actions", "CLI", "Run workflow" and choose `main`. Continue when it has passed. From the command line, `gh workflow run cli.yml --ref main` does the same.
+4. Log in and look at what would be published. `npm publish` builds the package first, also with `--dry-run` (`prepack`).
 
    ```bash
    cd packages/cli
@@ -45,13 +46,13 @@ The name was free on 26 December 2026. npm only decides when publishing, and it 
    npm publish --dry-run
    ```
 
-4. Publish. npm asks for the second factor in the browser.
+5. Publish. npm asks for the second factor in the browser.
 
    ```bash
    npm publish
    ```
 
-5. Try it in an empty directory outside the repository:
+6. Try it in an empty directory outside the repository:
 
    ```bash
    npx create-auth-starter@latest my-app
@@ -59,7 +60,7 @@ The name was free on 26 December 2026. npm only decides when publishing, and it 
    docker compose up --wait
    ```
 
-6. After the first time, replace the build steps with `npx create-auth-starter` under "Create a project" in the main README and in step 4 of `docs/ai-setup.md`. The status at the top of the README also says that it is not on npm yet.
+7. After the first time, replace the build steps with `npx create-auth-starter` under "Create a project" in the main README and in step 4 of `docs/ai-setup.md`. The status at the top of the README also says that it is not on npm yet.
 
 ## If something is wrong
 

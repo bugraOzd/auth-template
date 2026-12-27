@@ -178,6 +178,17 @@ it.each(WEB_APPS)('changes no code of the apps for a mail server (%s)', (web) =>
   expect(smtp.size).toBe(mailpit.size);
 });
 
+// So a change of only the API needs one project for each choice of providers, in changed-checks.ts.
+it.each(COMBINATIONS)('has an API that depends only on the providers: $title', ({ options }) => {
+  const apiOf = (files: Files) =>
+    [...files]
+      .filter(([path]) => path.startsWith('apps/api/'))
+      .map(([path, content]) => [path, content.toString('base64')])
+      .sort();
+  const tested = create({ web: 'react', adminUi: true, providers: options.providers });
+  expect(apiOf(generate(template, options))).toEqual(apiOf(tested));
+});
+
 describe('.env', () => {
   it('has random secrets that differ between projects', () => {
     const [first, second] = [envOf(create()), envOf(create())];

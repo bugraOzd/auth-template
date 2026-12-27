@@ -20,7 +20,8 @@ type Check =
   | `build:${string}`
   | `browser:${WebApp}` // against the dev server
   | `image:${WebApp}` // the browser tests against nginx
-  | `project:${WebApp}`; // the checks of created projects
+  | `project:${WebApp}` // the checks of created projects, with and without admin pages
+  | 'project:api'; // only one project for each choice of login providers
 
 const forEachApp = (...checks: ('browser' | 'image' | 'project')[]): Check[] =>
   WEB_APPS.flatMap((app) => checks.map((check): Check => `${check}:${app}`));
@@ -60,7 +61,9 @@ const AREAS: readonly (readonly [paths: readonly string[], checks: readonly Chec
       'production',
       'start',
       // Not `image`: nginx passes requests on, which `production` checks.
-      ...forEachApp('browser', 'project'),
+      ...forEachApp('browser'),
+      // A unit test of the CLI shows that only the login providers change the API of a project.
+      'project:api',
     ],
   ],
   [['apps/web/'], [...webApp('angular'), 'compose', 'production']],
@@ -98,6 +101,9 @@ function checksOf(file: string): readonly Check[] {
   return area ? area[1] : ALL;
 }
 
+const projectsOf = (checks: ReadonlySet<Check>) =>
+  WEB_APPS.filter((app) => checks.has(`project:${app}`));
+
 export type Mode = 'pull-request' | 'main' | 'rest' | 'all';
 
 /** Without a list of files, nothing is known about the change. */
@@ -106,11 +112,16 @@ export function chooseChecks(files: readonly string[] | null, mode: Mode): Reado
   const affected = new Set(files.flatMap(checksOf));
   if (mode === 'pull-request') return affected;
   if (files.every(isDocument)) return new Set(mode === 'main' ? affected : []);
-  return new Set(mode === 'main' ? ALL : ALL.filter((check) => !affected.has(check)));
+  if (mode === 'main') return new Set(ALL);
+  // The projects that a change of the API leaves out have the same API, so they do not run later.
+  const skipsProjects = affected.has('project:api') && projectsOf(affected).length === 0;
+  return new Set(
+    ALL.filter((check) => !affected.has(check) && !(skipsProjects && check.startsWith('project:'))),
+  );
 }
 
 export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
-  const appsWith = (check: 'browser' | 'image' | 'project') =>
+  const appsWith = (check: 'browser' | 'image') =>
     WEB_APPS.filter((app) => checks.has(`${check}:${app}`));
   const folders = (apps: readonly WebApp[]) => apps.map((app) => FOLDERS[app]).join(' ');
   const [browser, image] = [appsWith('browser'), appsWith('image')];
@@ -121,6 +132,9 @@ export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
   const built = packages.filter(
     (path) => checks.has(`build:${path}`) || (path === 'apps/api' && needsApi),
   );
+  // All projects of one web app also cover the API.
+  const projects = projectsOf(checks);
+  const onlyApi = projects.length === 0 && checks.has('project:api');
   return {
     ...Object.fromEntries(
       (['code', 'api-tests', 'compose', 'production', 'project-files', 'start'] as const).map(
@@ -130,7 +144,9 @@ export function outputsOf(checks: ReadonlySet<Check>): Record<string, string> {
     build: built.map((path) => `--filter ./${path}`).join(' '),
     browser: folders(browser),
     image: folders(image),
-    projects: JSON.stringify(appsWith('project')),
+    projects: JSON.stringify(onlyApi ? ['react'] : projects),
+    // The browser tests of the admin pages use more of the API.
+    'admin-ui': JSON.stringify(onlyApi ? ['--admin-ui'] : ['--admin-ui', '--no-admin-ui']),
   };
 }
 
