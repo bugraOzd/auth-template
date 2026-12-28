@@ -23,8 +23,8 @@ export function generate(template: Files, options: Options): Files {
   // added later, so the packages of the project do not claim a license.
   const license = project.read('LICENSE');
   project.remove('LICENSE');
-  for (const path of ['', 'apps/api/', 'apps/web/', 'e2e/', 'theme/']) {
-    project.removeLines(`${path}package.json`, '"license": "MIT"', 1);
+  for (const path of project.files.keys()) {
+    if (/(^|\/)package\.json$/.test(path)) project.removeLines(path, '"license": "MIT"', 1);
   }
   project.replace('docs/SECURITY.md', reportingOf(project), 'There is no reporting process yet.');
 

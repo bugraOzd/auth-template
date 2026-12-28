@@ -1,5 +1,5 @@
 import { removeLockedDependency } from './lockfile.ts';
-import { type Provider, PROVIDERS, type SmtpServer, type WebApp } from './options.ts';
+import { type Provider, PROVIDERS, type SmtpServer, type WebChoice } from './options.ts';
 import type { Project } from './project.ts';
 
 interface ProviderDetails {
@@ -28,7 +28,7 @@ const SOCIAL_LOGIN_COMMENT = '# Social login. Leave a provider empty to keep it 
  * Removes the login providers that were not chosen. What all providers share stays, also when none
  * is left: without a provider its routes answer 404, and docs/add-oauth-provider.md builds on it.
  */
-export function keepProviders(project: Project, chosen: readonly Provider[], web: WebApp): void {
+export function keepProviders(project: Project, chosen: readonly Provider[], web: WebChoice): void {
   const removed = PROVIDERS.filter((provider) => !chosen.includes(provider));
   if (removed.length === 0) return;
 
@@ -40,8 +40,10 @@ export function keepProviders(project: Project, chosen: readonly Provider[], web
     project.removeLines('apps/api/test/support/real-providers.ts', `/${provider}.stand-in`, 1);
     project.removeLines('apps/api/src/config/config.ts', env, 4);
     project.removeLines('.env.example', env, 2);
-    project.removeLines('e2e/start-api.mjs', env, 2);
-    project.removeLines('e2e/tests/session.spec.ts', `Continue with ${label}`, 1);
+    if (web !== 'none') {
+      project.removeLines('e2e/start-api.mjs', env, 2);
+      project.removeLines('e2e/tests/session.spec.ts', `Continue with ${label}`, 1);
+    }
     project.removeLines('README.md', `\`${env}ID\``, 1);
     project.removeLines('README.md', `- **${label}:**`, 1);
     for (const name of packages) {
@@ -63,15 +65,19 @@ export function keepProviders(project: Project, chosen: readonly Provider[], web
     `[${all((name) => `${name}StandIn`)}]`,
     `[${kept((name) => `${name}StandIn`)}]`,
   );
-  const label = (name: Provider) => `${name}: '${DETAILS[name].label}'`;
-  project.replace(
-    web === 'react' ? 'apps/web/src/auth/pages/providers.ts' : 'apps/web/src/app/auth/providers.ts',
-    `{ ${all(label)} }`,
-    chosen.length > 0 ? `{ ${kept(label)} }` : '{}',
-  );
+  if (web !== 'none') {
+    const label = (name: Provider) => `${name}: '${DETAILS[name].label}'`;
+    project.replace(
+      web === 'react'
+        ? 'apps/web/src/auth/pages/providers.ts'
+        : 'apps/web/src/app/auth/providers.ts',
+      `{ ${all(label)} }`,
+      chosen.length > 0 ? `{ ${kept(label)} }` : '{}',
+    );
+  }
 
   if (chosen.length === 0) {
-    project.removeLines('e2e/start-api.mjs', '// Shows the buttons.', 1);
+    if (web !== 'none') project.removeLines('e2e/start-api.mjs', '// Shows the buttons.', 1);
     project.replace('.env.example', `${SOCIAL_LOGIN_COMMENT}\n\n`, '');
     project.replace(
       'README.md',
@@ -82,10 +88,11 @@ export function keepProviders(project: Project, chosen: readonly Provider[], web
 }
 
 /** Removes the pages for users, roles and the audit log. The API keeps their routes. */
-export function removeAdminUi(project: Project, web: WebApp): void {
-  project.remove('e2e/tests/admin.spec.ts');
+export function removeAdminUi(project: Project, web: WebChoice): void {
+  // Without a web app, they are gone already.
+  if (web !== 'none') project.remove('e2e/tests/admin.spec.ts');
   if (web === 'react') removeReactAdminUi(project);
-  else removeAngularAdminUi(project);
+  if (web === 'angular') removeAngularAdminUi(project);
 
   project.replace(
     'docs/add-permission.md',
@@ -166,9 +173,7 @@ function removeReactAdminUi(project: Project): void {
 }
 
 function removeAdminModels(project: Project, path: string): void {
-  project.write(path, `${project.read(path)}<end>`);
-  project.cut(path, '\nexport interface UserDetails', '<end>');
-  project.replace(path, '<end>', '');
+  project.cutToEnd(path, '\nexport interface UserDetails');
 }
 
 /** Lets the API of the local environment use the mail server from .env instead of Mailpit. */
@@ -186,11 +191,6 @@ export function useMailServer(project: Project, { host, port }: SmtpServer): voi
 
   // The job that starts the local environment reads a mail from Mailpit.
   const ci = '.github/workflows/ci.yml';
-  project.replace(
-    ci,
-    'directly, through the web proxy, and Mailpit',
-    'directly and through the web proxy',
-  );
   project.removeLines(ci, 'http://localhost:8025/readyz', 1);
   project.cut(ci, '      - name: Register, verify the email', '      - if: failure()');
 

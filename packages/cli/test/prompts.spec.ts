@@ -75,6 +75,19 @@ describe.skipIf(!HAS_TERMINAL && !process.env['CI'])('questions in a terminal', 
     });
   });
 
+  it('do not offer the admin pages without a web app', async () => {
+    const { text, options } = await answer(
+      'shop --providers none --mail mailpit --mail-from a@example.org'.split(' '),
+      [
+        ['Frontend framework', down, down, enter],
+        ['first admin', enter],
+      ],
+    );
+    expect(options).toMatchObject({ web: 'none', adminUi: false });
+    expect(text).toContain('No web app');
+    expect(text).not.toContain('Include the pages');
+  });
+
   it('are not asked for what a flag already says', async () => {
     const { text, options } = await answer(
       'shop --web react --providers none --mail mailpit --mail-from a@example.org'.split(' '),

@@ -1,4 +1,4 @@
-import { type Options, WEB_APPS } from '../src/options.ts';
+import { type Options, WEB_CHOICES } from '../src/options.ts';
 
 export const DEFAULTS: Options = {
   name: 'my-app',
@@ -13,12 +13,13 @@ export const DEFAULTS: Options = {
 const PROVIDER_CHOICES: Options['providers'][] = [['google', 'github'], ['google'], ['github'], []];
 
 /** Every combination of features. */
-export const COMBINATIONS = WEB_APPS.flatMap((web) =>
+export const COMBINATIONS = WEB_CHOICES.flatMap((web) =>
   PROVIDER_CHOICES.flatMap((providers) =>
-    [true, false].flatMap((adminUi) =>
+    // Without a web app, there are no pages to choose.
+    (web === 'none' ? [false] : [true, false]).flatMap((adminUi) =>
       [null, { host: 'smtp.example.com', port: 465 }].map((smtp) => ({
         title: [
-          web,
+          web === 'none' ? 'no web app' : web,
           `login with ${providers.join(' and ') || 'no provider'}`,
           adminUi ? 'admin pages' : 'no admin pages',
           smtp ? 'mail server' : 'Mailpit',

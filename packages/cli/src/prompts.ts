@@ -85,10 +85,14 @@ export async function completeOptions(
             options: [
               { value: 'angular', label: 'Angular' },
               { value: 'react', label: 'React' },
+              { value: 'none', label: 'No web app', hint: 'only the API, for your own frontend' },
             ],
           }),
         )
       : 'angular');
+  if (web === 'none' && flags.adminUi) {
+    throw new UsageError('--admin-ui needs a web app. Without one, there are only the API routes');
+  }
 
   let providers = flags.providers;
   if (!providers) {
@@ -129,7 +133,8 @@ export async function completeOptions(
     flags.mailFrom ?? (await enter('Sender of the mails', DEFAULT_MAIL_FROM, parseEmail));
 
   const adminUi =
-    flags.adminUi ?? (await yes('Include the pages for users, roles and the audit log?'));
+    web !== 'none' &&
+    (flags.adminUi ?? (await yes('Include the pages for users, roles and the audit log?')));
   const adminEmail =
     flags.adminEmail ??
     (await enter(

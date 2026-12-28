@@ -47,6 +47,7 @@ A pnpm monorepo with registration, login, email verification, password reset, so
 | Task                                          | Guide                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |
 | Add a feature: table, protected routes, page  | [docs/add-feature.md](docs/add-feature.md)                   |
+| Connect a frontend in another framework       | [docs/connect-a-frontend.md](docs/connect-a-frontend.md)     |
 | Change colors, fonts, logo, name or dark mode | [docs/theming.md](docs/theming.md)                           |
 | Limit a route to some users                   | [docs/add-permission.md](docs/add-permission.md)             |
 | Add a login provider                          | [docs/add-oauth-provider.md](docs/add-oauth-provider.md)     |
