@@ -1,10 +1,10 @@
 # AuthTemplate
 
-A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and an Angular or React app.
+A secure-by-default authentication and authorization template. Set your database, mail and OAuth keys, run one command, and get a working NestJS API and an Angular or React app. Or take only the API and connect your own frontend.
 
 ![Demo: create an account, open the link in the mail, log in and see the profile](docs/images/demo.gif)
 
-> Status: in development. Phases 0 to 13 are built: the API and both web apps have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool, `create-auth-starter` on npm, creates a project with only the parts you choose. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
+> Status: in development. Phases 0 to 14 are built: the API and both web apps have registration, email verification, login, sessions, password reset, password change, login with Google and GitHub, role-based access control and an audit log. One command starts everything, and there are images for production. A command line tool, `create-auth-starter` on npm, creates a project with only the parts you choose. Login with real Google and GitHub keys and a deployment on a public server have not been tried yet. See `SPEC.md` for the phase plan.
 
 ## Why
 
@@ -34,7 +34,8 @@ In the web app, tested in a browser:
 
 Command line tool, tested for each combination of login providers and admin pages:
 
-- Creates a project under your name, without the login providers and admin pages you do not want, and with random secrets in `.env`. See [Create a project](#create-a-project)
+- Creates a project with the Angular app, the React app or only the API
+- Puts it under your name, without the login providers and admin pages you do not want, and with random secrets in `.env`. See [Create a project](#create-a-project)
 
 ## Screenshots
 
@@ -95,6 +96,7 @@ The Angular app runs by default. For the React app, set `WEB_APP=web-react`. Doc
 - [Add a feature](docs/add-feature.md), with a table, protected routes, tests and a page
 - [Add a permission](docs/add-permission.md)
 - [Add the login to an existing React app](docs/add-to-react-app.md)
+- [Connect a frontend in another framework](docs/connect-a-frontend.md), such as Vue or Svelte
 - [Add a login provider](docs/add-oauth-provider.md)
 - [Change the mails](docs/mails.md)
 - [Switch the mail provider](docs/switch-mail-provider.md)
@@ -108,7 +110,9 @@ The Angular app runs by default. For the React app, set `WEB_APP=web-react`. Doc
 npx create-auth-starter my-app
 ```
 
-It asks for the web app, Angular or React, the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
+It asks for the web app (Angular, React or none), the login providers, where mails go, whether you want the admin pages, and the email address of the first admin. Then it writes the project and installs its packages. [Its README](packages/cli/README.md) lists the flags that answer these questions, and what is left out with each answer.
+
+**With another framework:** choose "No web app", or use `--web none`. The project then has the API, the database and the mails, and [a guide](docs/connect-a-frontend.md) for connecting any frontend that runs in the browser. It has no ready-made pages, and does not cover server-side rendering, as in Next.js.
 
 ### With an AI assistant
 
