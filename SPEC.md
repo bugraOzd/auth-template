@@ -53,6 +53,7 @@ Non-goals: replacing Keycloak/Auth0, MFA, multi-tenancy, being a hosted service.
 | Logo in mails | A PNG that is part of each mail | Mail programs often block images from the web, and Gmail does not show `data:` images. Adds about 2 KB to each mail |
 | Second web app | React, next to the Angular one. A project made by the CLI gets one of them, always in `apps/web`. Both use the same API, theme and browser tests | The author wants to use the template in a React project. One set of browser tests keeps the two from drifting apart. Costs a second app to maintain |
 | React setup | Vite and React Router. No state library and no UI kit. The auth pages are one folder that does not depend on the rest of the app, and their styles apply only inside it | The folder can be moved into an existing React app without changing how that app looks |
+| No web app | The CLI can leave out both web apps (`--web none`), with the theme and the browser tests. The project has the API, the database and the mails, and a guide for connecting any frontend that runs in the browser. NestJS stays the only backend | The API is plain HTTP with cookies, so it does not depend on a framework. Pages for each framework would be about 2,000 lines each to maintain. Another backend would be a second implementation of all security code |
 | API prefix | Global `/api` prefix in every environment | The refresh cookie path (`/api/auth/refresh`) is the same everywhere, so no deployment can set it wrongly |
 | Prisma version | 7.10.1 for the CLI, client and adapter | Matching set, maintained until June 2028; Prisma 8 replaces the client API and had its first stable release in December 2026 |
 | Rate limiting | `@nestjs/throttler`, stricter on login, register, reset | Brute-force defense |
@@ -124,8 +125,8 @@ DoD: Playwright covers register-verify-login, reset password, admin role assignm
 DoD: a fresh clone reaches a working login in under 5 minutes following only the README (timed once, number reported honestly).
 
 ### Phase 8: CLI
-`packages/cli`, published on npm as `create-auth-starter`. Interactive and flag mode: project name, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
-DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other two choices. For a change that affects created projects, a pull request runs 4 of the 16 combinations, and `main` runs all of them after the merge.
+`packages/cli`, published on npm as `create-auth-starter`. Interactive and flag mode: project name, which web app, which providers (Google/GitHub), mails to Mailpit or to an SMTP server, include admin UI. Copies the template, removes unselected features, writes `.env` from answers (never commits it), runs install. No network except package install.
+DoD: `npx create-auth-starter my-app` produces a project that passes its own tests for each feature combination in a CI matrix. The mail choice changes no code of the apps, which a unit test checks, so the matrix covers the other choices. For a change that affects created projects, a pull request runs 5 of the 20 combinations, and `main` runs all of them after the merge.
 
 ### Phase 9: Polish
 GitHub template repo settings, LICENSE (MIT), CONTRIBUTING, issue templates, screenshots, short demo GIF, comparison table (Auth.js, Better Auth, Keycloak, Supabase, Clerk, ASP.NET Identity) with fair trade-offs.
@@ -153,9 +154,17 @@ DoD: the steps of both guides were followed in a new project, and its own checks
 One design for all mails with the name, colors and logo of the web app, a dark variant for the mail programs that support it, templates that are a list of texts and links, a guide.
 DoD: unit tests cover the escaping, the order of the parts in both versions, that a mail loads nothing from the web, and that name and colors are those of the web app; every kind of mail was looked at in Mailpit in light and dark mode; projects made by the CLI pass their tests.
 
+### Phase 14: Projects without a web app
+The CLI also offers "No web app" (`--web none`), for people who bring their own frontend, such as Vue or Svelte.
+- The project has the API, the database, the mails and their tests. Nothing in it refers to a web app, theme or browser test that is not there. The question about the admin pages is left out, because they are part of the web apps.
+- `docs/connect-a-frontend.md` covers one address for both, the cookies, the required header, the refresh of the session, the pages that mails and the social login open, and production.
+- Not included: server-side rendering, where a server would also have to handle the cookies, ready-made pages for more frameworks, and a shared package for the browser code.
+
+DoD: projects without a web app pass their own checks for each choice of providers, and start with Docker Compose; a test runs the client code of the guide, including one refresh at a time and one retry after a 401; the guide was followed once with a framework other than Angular and React, in a browser, with registration, verification, login, refresh, password reset and logout.
+
 ## 6. Later ideas (not committed)
 
-TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), other backend frameworks and more frontend frameworks, which the CLI would then ask for.
+TOTP MFA with recovery codes, passkeys (WebAuthn), more providers, API keys for machine clients, session list and remote logout, Prisma alternatives (TypeORM), other backend frameworks and pages for more frontend frameworks, which the CLI would then ask for, a TypeScript package with the browser code that the web apps share.
 
 ## 7. Testing and quality bar
 
