@@ -7,6 +7,10 @@ export type Provider = (typeof PROVIDERS)[number];
 export const WEB_APPS = ['angular', 'react'] as const;
 export type WebApp = (typeof WEB_APPS)[number];
 
+/** `none` is for people who bring their own frontend. */
+export const WEB_CHOICES = [...WEB_APPS, 'none'] as const;
+export type WebChoice = (typeof WEB_CHOICES)[number];
+
 export interface SmtpServer {
   host: string;
   port: number;
@@ -15,11 +19,12 @@ export interface SmtpServer {
 export interface Options {
   /** Used for the packages, the containers and, as a title, in the pages. */
   name: string;
-  web: WebApp;
+  web: WebChoice;
   providers: readonly Provider[];
   /** Null sends all mails of the local environment to Mailpit, which only shows them. */
   smtp: SmtpServer | null;
   mailFrom: string;
+  /** Always false without a web app. */
   adminUi: boolean;
   adminEmail: string | null;
 }
@@ -27,7 +32,7 @@ export interface Options {
 /** What the command line says. Undefined where it says nothing. */
 export interface Flags {
   directory?: string | undefined;
-  web?: WebApp | undefined;
+  web?: WebChoice | undefined;
   providers?: Provider[] | undefined;
   mail?: 'mailpit' | 'smtp' | undefined;
   smtpHost?: string | undefined;
@@ -42,11 +47,12 @@ export interface Flags {
 }
 
 export const HELP = `Creates a project with a NestJS API and an Angular or React app that have registration,
-login, email verification, password reset, social login and roles.
+login, email verification, password reset, social login and roles. Or only the API, for your
+own frontend.
 
 Usage: create-auth-starter [directory] [options]
 
-  --web <framework>      angular or react
+  --web <framework>      angular, react, or none for only the API
   --providers <list>     Login providers: google, github, both separated by a comma, or none
   --mail <kind>          mailpit (shows mails on your machine, sends none) or smtp
   --smtp-host <host>     Mail server, for --mail smtp
@@ -120,10 +126,10 @@ function parse(args: string[]) {
 const map = <T>(value: string | undefined, parser: (value: string) => T): T | undefined =>
   value === undefined ? undefined : parser(value);
 
-export function parseWebApp(value: string): WebApp {
-  const web = WEB_APPS.find((name) => name === value.trim().toLowerCase());
+export function parseWebApp(value: string): WebChoice {
+  const web = WEB_CHOICES.find((name) => name === value.trim().toLowerCase());
   if (web) return web;
-  throw new UsageError(`Unknown web app "${value}". Use angular or react`);
+  throw new UsageError(`Unknown web app "${value}". Use angular, react or none`);
 }
 
 export function parseProviders(value: string): Provider[] {

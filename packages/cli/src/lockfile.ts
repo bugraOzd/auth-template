@@ -28,6 +28,12 @@ export function removeLockedDependency(project: Project, importer: string, name:
   });
 }
 
+/** Removes a dependency of the root, also from its package.json. */
+export function removeRootDependency(project: Project, name: string): void {
+  project.removeLines('package.json', `"${name}"`, 1);
+  removeLockedDependency(project, '.', name);
+}
+
 export function removeLockedImporter(project: Project, importer: string): void {
   editImporters(project, importer, () => null);
 }

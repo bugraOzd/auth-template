@@ -77,6 +77,13 @@ export class Project {
     this.write(path, text.slice(0, start) + text.slice(end));
   }
 
+  /** Removes everything from the start of a text that occurs exactly once up to the end. */
+  cutToEnd(path: string, from: string): void {
+    const parts = this.read(path).split(from);
+    if (parts.length !== 2) this.fail(path, from, 1, parts.length - 1);
+    this.write(path, parts[0] ?? '');
+  }
+
   /** Replaces a text in all files. Leaves files alone that are not text. */
   replaceEverywhere(from: string, to: string): void {
     for (const [path, content] of this.files) {

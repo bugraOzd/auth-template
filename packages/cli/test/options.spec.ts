@@ -35,6 +35,13 @@ describe('flags', () => {
     expect(parseFlags([flag, value]).providers).toEqual(providers);
   });
 
+  it('leave out the admin pages without a web app, and refuse to add them', async () => {
+    const { options } = await complete(['--web', 'none']);
+    expect(options).toEqual({ ...DEFAULTS, web: 'none', adminUi: false });
+    expect((await complete(['--web', 'none', '--no-admin-ui'])).options).toEqual(options);
+    await expect(complete(['--web', 'none', '--admin-ui'])).rejects.toThrow('needs a web app');
+  });
+
   it.each([
     '--unknown',
     '--web vue',

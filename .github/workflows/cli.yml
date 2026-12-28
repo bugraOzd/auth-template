@@ -1,7 +1,7 @@
 name: CLI
 
-# Creates projects and runs their own checks: 4 of the 16 kinds for a pull request that can affect
-# them, and all 16 after its merge. packages/cli/scripts/projects.ts has the choice. To start it by
+# Creates projects and runs their own checks: 5 of the 20 kinds for a pull request that can affect
+# them, and all 20 after its merge. packages/cli/scripts/projects.ts has the choice. To start it by
 # hand, use "Actions", "CLI", "Run workflow", or
 # `gh workflow run cli.yml --ref <branch> --field projects=all`.
 on:
@@ -15,9 +15,10 @@ on:
         type: choice
         default: all
         options:
-          - all # 16
+          - all # 20
           - angular # 8
           - react # 8
+          - none # 4, without a web app
           - api # 4, one for each choice of login providers, because nothing else changes the API
 
 permissions:
@@ -136,14 +137,23 @@ jobs:
           pnpm test
           pnpm test:e2e
           pnpm build
+      - name: Run the browser tests of the project
+        if: matrix.web != 'none'
+        working-directory: ${{ runner.temp }}/my-app
+        run: |
           pnpm --filter ./e2e exec playwright install chromium
           pnpm test:browser
 
   start:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.projects == 'true'
+    name: start ${{ matrix.web }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        web: [react, none]
     steps:
       - *checkout
       - *pnpm
@@ -153,9 +163,13 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           npx --yes --package ./create-auth-starter-*.tgz create-auth-starter my-app \
-            --yes --no-install --web react --providers none --no-admin-ui
+            --yes --no-install --web ${{ matrix.web }} --providers none --no-admin-ui
           cd my-app
           docker compose up --build --wait --wait-timeout 300
+          curl --fail --silent --show-error http://localhost:3000/api/health
+      - name: Check the web app
+        if: matrix.web != 'none'
+        run: |
           curl --fail --silent --show-error http://localhost:4200/api/health
           curl --fail --silent --show-error http://localhost:4200/ | grep '<title>My App</title>'
       - if: failure()
@@ -184,7 +198,8 @@ jobs:
             "$GITHUB_WORKSPACE/node_modules/.bin/prettier" --check . && echo "$@"
           }
           export -f check
-          printf '%s\n' {angular,react}' '{google+github,google,github,none}' '{--admin-ui,--no-admin-ui} |
+          printf '%s\n' {angular,react}' '{google+github,google,github,none}' '{--admin-ui,--no-admin-ui} \
+            none' '{google+github,google,github,none}' '--no-admin-ui |
             tr + , | xargs --max-procs 4 --max-args 3 bash -ec 'check "$@"' _
 
   # The one check of this workflow to require for a merge, like the one in ci.yml.

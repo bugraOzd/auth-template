@@ -196,7 +196,7 @@ jobs:
           --set api.tags=auth-template-api --set web.tags=auth-template-web
       - name: Start all services and wait until they are healthy
         run: docker compose up --no-build --wait --wait-timeout 300
-      - name: Check the API directly, through the web proxy, and Mailpit
+      - name: Check that all services answer
         run: |
           curl --fail --silent --show-error http://localhost:3000/api/health
           curl --fail --silent --show-error http://localhost:4200/api/health

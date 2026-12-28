@@ -1,6 +1,6 @@
 # create-auth-starter
 
-Creates a project with a NestJS API and an Angular or React app that have registration, login, email verification, password reset, social login, sessions in httpOnly cookies, roles and an audit log. It is made from [AuthTemplate](https://github.com/bugraOzd/auth-template), which documents the design and its limits.
+Creates a project with a NestJS API and an Angular or React app that have registration, login, email verification, password reset, social login, sessions in httpOnly cookies, roles and an audit log. Or only the API, for your own frontend. It is made from [AuthTemplate](https://github.com/bugraOzd/auth-template), which documents the design and its limits.
 
 ```bash
 npx create-auth-starter my-app
@@ -21,6 +21,7 @@ Without flags, it asks for the name of the app and what to include. Choose the f
 ◆  Frontend framework
 │  ● Angular
 │  ○ React
+│  ○ No web app
 │  ↑/↓ to navigate • Enter: confirm
 └
 ```
@@ -29,12 +30,12 @@ It does not ask for what a flag already answers. `--yes` asks nothing and uses t
 
 | Flag | Default | |
 |---|---|---|
-| `--web angular` or `react` | `angular` | The web app |
+| `--web angular`, `react` or `none` | `angular` | The web app. With `none`, you get only the API, for your own frontend |
 | `--providers google,github` | both | Login providers, or `none` |
 | `--mail mailpit` or `smtp` | `mailpit` | Mailpit shows the mails on your machine and sends none |
 | `--smtp-host`, `--smtp-port` | port 587 | The mail server, for `--mail smtp` |
 | `--mail-from` | `no-reply@example.com` | Sender of the mails |
-| `--admin-ui`, `--no-admin-ui` | included | Pages for users, roles and the audit log |
+| `--admin-ui`, `--no-admin-ui` | included | Pages for users, roles and the audit log. Not with `--web none` |
 | `--admin-email` | empty | Account that becomes the first admin |
 | `--no-install` | | Does not install the packages |
 
@@ -45,6 +46,7 @@ It does not ask for what a flag already answers. `--yes` asks nothing and uses t
 ## What is left out
 
 - **The other web app:** its code, tests and packages. The chosen one is always in `apps/web`.
+- **Both web apps, with `--web none`:** also their theme and browser tests. The project gets a [guide for connecting a frontend](https://github.com/bugraOzd/auth-template/blob/main/docs/connect-a-frontend.md) in any framework that runs in the browser. There are no ready-made pages for others than Angular and React.
 - **A login provider:** its code, tests, settings and packages. The code that all providers share stays, also with `none`, so that you can add one later. Without a provider, its routes answer 404.
 - **The admin pages:** the pages and their tests. The API keeps its routes for users, roles and the audit log.
 - **Mailpit, with `--mail smtp`:** the container of the local environment. The tests of the project still use one.

@@ -1,11 +1,23 @@
-import { removeLockedDependency, removeLockedImporter, renameLockedImporter } from './lockfile.ts';
-import type { WebApp } from './options.ts';
+import { removeLockedImporter, removeRootDependency, renameLockedImporter } from './lockfile.ts';
+import { removeWebApps } from './no-web-app.ts';
+import type { WebApp, WebChoice } from './options.ts';
 import type { Project } from './project.ts';
 
-/** Keeps one of the two web apps, always in `apps/web`, so that the project has no choice left. */
-export function keepWebApp(project: Project, web: WebApp): void {
+/**
+ * Keeps one of the two web apps, always in `apps/web`, or none, so that the project has no choice
+ * left.
+ */
+export function keepWebApp(project: Project, web: WebChoice): void {
   // Before the folder of the React app gets its new name.
   removeChoice(project);
+  if (web === 'none') {
+    keepInstructions(project, null);
+    removeWebApps(project);
+    return;
+  }
+  // The guide for people who bring their own.
+  project.remove('docs/connect-a-frontend.md');
+  project.removeLines('AGENTS.md', 'connect-a-frontend.md', 1);
   if (web === 'react') keepReact(project);
   else keepAngular(project);
   keepStyleRule(project);
@@ -70,11 +82,6 @@ function keepStyleRule(project: Project): void {
   project.replace(nginx, '$style_src', rule);
 }
 
-function removeRootDependency(project: Project, name: string): void {
-  project.removeLines('package.json', `"${name}"`, 1);
-  removeLockedDependency(project, '.', name);
-}
-
 /** Removes the variable WEB_APP, which chooses the web app in the template. */
 function removeChoice(project: Project): void {
   project.removeLines('Dockerfile', '# The folder in apps/ of the web app to use', 1);
@@ -99,28 +106,34 @@ function removeChoice(project: Project): void {
   project.removeLines(ci, ' if: needs.changes.outputs.', 9);
   project.removeLines(ci, ' if: contains(fromJSON(needs.changes.outputs.', 2);
   project.replace(ci, ' --build-arg "WEB_APP=$WEB_APP"', '');
-  project.write(ci, `${project.read(ci)}<end>`);
-  project.cut(ci, '\n  # The one check of this workflow', '<end>');
-  project.replace(ci, '<end>', '');
+  project.cutToEnd(ci, '\n  # The one check of this workflow');
 
   const config = 'e2e/playwright.config.ts';
   project.cut(config, '/** The folder of the web app', '/**\n * Set to an image');
   project.replace(config, '${WEB_APP}', 'web');
 }
 
+const HEADINGS: Record<WebApp, string> = { angular: 'Angular', react: 'React' };
+
 /**
  * The guides and instructions have parts for one framework, under `### Angular` or `### React`.
- * Keeps those for the chosen one, without the heading.
+ * Keeps those for the chosen one, without the heading. Null keeps none of them.
  */
-function keepInstructions(project: Project, web: WebApp): void {
-  const [kept, removed] = web === 'react' ? ['React', 'Angular'] : ['Angular', 'React'];
+function keepInstructions(project: Project, web: WebApp | null): void {
+  const kept = web && HEADINGS[web];
+  const headings = Object.values(HEADINGS);
   for (const path of [...project.files.keys()].filter((name) => name.endsWith('.md'))) {
     const text = project.read(path);
-    if (!text.includes(`\n### ${kept}\n`)) continue;
+    if (!headings.some((heading) => text.includes(`\n### ${heading}\n`))) continue;
     const parts = text
       .split(/^(?=#{2,3} )/m)
-      .filter((part) => !part.startsWith(`### ${removed}\n`))
-      .map((part) => (part.startsWith(`### ${kept}\n`) ? part.replace(/^.*\n\n/, '') : part));
+      .filter(
+        (part) =>
+          !headings.some((heading) => heading !== kept && part.startsWith(`### ${heading}\n`)),
+      )
+      .map((part) =>
+        kept && part.startsWith(`### ${kept}\n`) ? part.replace(/^.*\n\n/, '') : part,
+      );
     project.write(path, `${parts.join('').trimEnd()}\n`);
   }
 }

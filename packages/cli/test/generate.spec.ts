@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { collectTemplate } from '../scripts/template-files.ts';
 import { generate } from '../src/generate.ts';
-import { type Options, WEB_APPS } from '../src/options.ts';
+import { type Options, WEB_CHOICES } from '../src/options.ts';
 import { type Files, Project } from '../src/project.ts';
 import { COMBINATIONS, DEFAULTS } from './combinations.ts';
 
@@ -53,7 +54,41 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     }
   });
 
-  it('has the chosen web app in apps/web, and nothing of the other one', () => {
+  it.runIf(options.web === 'none')('has only the API, and nothing about a web app', () => {
+    const folders = [...files.keys()]
+      .filter((path) => path.includes('/'))
+      .map((path) => {
+        const [first = '', second = ''] = path.split('/');
+        return first === 'apps' ? `${first}/${second}` : first;
+      });
+    expect(new Set(folders)).toEqual(new Set(['apps/api', 'docs', '.github']));
+    const left =
+      /WEB_APP|web-react|web-production|@angular|angular-eslint|\.angular|react-hooks|react-router|\.tsx|test:browser|playwright|theme\.css|theming|nginx\.conf|\bweb:|browser:|localhost:8080|^### (Angular|React)$/im;
+    // The lockfile names optional packages of others.
+    expect(filesWith(files, left).filter((path) => path !== 'pnpm-lock.yaml')).toEqual([]);
+    expect(text(files, 'pnpm-lock.yaml')).not.toMatch(/^ {2}(e2e|theme|apps\/web)/m);
+    expect(text(files, 'compose.yaml')).not.toContain('4200');
+    expect(text(files, 'README.md')).not.toContain('\n## Web app\n');
+    for (const path of ['README.md', 'AGENTS.md', 'docs/deployment.md']) {
+      expect(text(files, path)).toContain('connect-a-frontend.md');
+    }
+  });
+
+  it.runIf(options.web === 'none')('passes on addresses of one proxy to the API', () => {
+    const compose = text(files, 'compose.production.yaml');
+    expect(compose).toContain('TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}');
+    expect(compose).toContain('- 127.0.0.1:${API_PORT:-3000}:3000');
+    expect(text(files, 'docs/deployment.md')).toMatch(/\| TLS proxy, then API +\| `1`, set in/);
+  });
+
+  it('has the guide for other frontends only without a web app', () => {
+    const found = filesWith(files, /connect-a-frontend/);
+    if (options.web === 'none') expect(files.has('docs/connect-a-frontend.md')).toBe(true);
+    else expect([...files.keys(), ...found]).not.toContain('docs/connect-a-frontend.md');
+    if (options.web !== 'none') expect(found).toEqual([]);
+  });
+
+  it.skipIf(options.web === 'none')('has the chosen web app, and nothing of the other one', () => {
     const paths = [...files.keys()].filter((path) => path.startsWith('apps/'));
     expect(new Set(paths.map((path) => path.split('/')[1]))).toEqual(new Set(['api', 'web']));
     expect(files.has('apps/web/angular.json')).toBe(options.web === 'angular');
@@ -71,7 +106,7 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     expect(lockfile.includes('  react-router@')).toBe(options.web === 'react');
   });
 
-  it('allows inline styles only for Angular, in one readable policy', () => {
+  it.skipIf(options.web === 'none')('allows inline styles only for Angular, in one policy', () => {
     const nginx = text(files, 'nginx.conf.template');
     const rule = options.web === 'angular' ? "'self' 'unsafe-inline'" : "'self'";
     expect(nginx).toContain(`; style-src ${rule}; img-src`);
@@ -80,8 +115,8 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
 
   it('has the admin pages only if they were chosen', () => {
     const found = filesWith(files, /admin\/(users|roles|audit)|admin-routes|app-pager|app-dialog/);
-    const routes = { angular: 'src/app/app.routes.ts', react: 'src/auth/routes.tsx' };
-    if (options.adminUi) expect(found).toContain(`apps/web/${routes[options.web]}`);
+    const routes = { angular: 'app/app.routes.ts', react: 'auth/routes.tsx', none: '' };
+    if (options.adminUi) expect(found).toContain(`apps/web/src/${routes[options.web]}`);
     else expect(found).toEqual([]);
     // The API is the same either way.
     expect(files.has('apps/api/src/users/users.controller.ts')).toBe(true);
@@ -100,11 +135,14 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
   });
 
   it('has the name of the project everywhere', () => {
-    const index = options.web === 'react' ? 'apps/web/index.html' : 'apps/web/src/index.html';
     expect(JSON.parse(text(files, 'package.json'))).toMatchObject({ name: 'my-app' });
     expect(text(files, 'compose.yaml')).toContain('\nname: my-app\n');
     expect(text(files, 'compose.production.yaml')).toContain('\nname: my-app-production\n');
-    expect(text(files, index)).toContain('<title>My App</title>');
+    if (options.web !== 'none') {
+      const index = options.web === 'react' ? 'apps/web/index.html' : 'apps/web/src/index.html';
+      expect(text(files, index)).toContain('<title>My App</title>');
+    }
+    expect(text(files, 'apps/api/src/mail/mail-theme.ts')).toContain("name: 'My App'");
     // Only links to the template are left.
     const link = /\[AuthTemplate\]|bugraOzd\/auth-template/g;
     for (const path of filesWith(files, /auth-?template/i)) {
@@ -149,7 +187,7 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
     const paths = [...instructions.matchAll(/`((?:apps|theme|e2e)\b[^`]*)`/g)].map(
       ([, path = '']) => path,
     );
-    expect(paths.length).toBeGreaterThan(8);
+    expect(paths.length).toBeGreaterThan(options.web === 'none' ? 4 : 8);
     for (const path of paths) {
       const exists = [...files.keys()].some((file) => file === path || file.startsWith(`${path}/`));
       expect(exists, path).toBe(true);
@@ -159,16 +197,16 @@ describe.each(COMBINATIONS)('$title', ({ options }) => {
   it('links only to files that exist', () => {
     for (const [path, content] of files) {
       if (!path.endsWith('.md')) continue;
-      const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
       for (const [, link = ''] of content.toString('utf8').matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
-        if (!/^https?:/.test(link)) expect(files.has(folder + link), `${path}: ${link}`).toBe(true);
+        if (!/^https?:/.test(link))
+          expect(files.has(posix.join(posix.dirname(path), link)), `${path}: ${link}`).toBe(true);
       }
     }
   });
 });
 
 // So the tests of a project need to run only once for both kinds of mail provider.
-it.each(WEB_APPS)('changes no code of the apps for a mail server (%s)', (web) => {
+it.each(WEB_CHOICES)('changes no code of the apps for a mail server (%s)', (web) => {
   const mailpit = create({ web });
   const smtp = create({ web, smtp: { host: 'smtp.example.com', port: 587 } });
   const changed = [...mailpit.keys()].filter(
@@ -190,6 +228,8 @@ it.each(COMBINATIONS)('has an API that depends only on the providers: $title', (
   const apiOf = (files: Files) =>
     [...files]
       .filter(([path]) => path.startsWith('apps/api/'))
+      // They compare the mails with the web app, or say that a test does.
+      .filter(([path]) => options.web !== 'none' || !path.includes('/mail/mail-theme.'))
       .map(([path, content]) => [path, content.toString('base64')])
       .sort();
   const tested = create({ web: 'react', adminUi: true, providers: options.providers });

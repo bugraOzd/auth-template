@@ -34,11 +34,11 @@ WEB_APP=web-react pnpm test:browser
 
 CI runs those of them that your changes can affect, for example only the format check for `SPEC.md`. `packages/cli/scripts/changed-checks.ts` has the rules, and a path that it does not know runs everything. A merge to `main` runs nothing again if the pull request has tested the same code.
 
-If a change can affect the projects that `create-auth-starter` creates, CI also creates 4 of them and runs their own checks. After the merge, it does so for all 16 combinations of web app, login providers and admin pages. A maintainer can start the CLI workflow by hand to test all 16 before a merge.
+If a change can affect the projects that `create-auth-starter` creates, CI also creates 5 of them and runs their own checks. After the merge, it does so for all 20 combinations of web app, login providers and admin pages. A maintainer can start the CLI workflow by hand to test all 20 before a merge.
 
 - A change in one web app usually belongs into the other one too. Both have to pass the same browser tests.
 - Add tests with the change. For a security rule, also test the attack that it prevents.
-- `create-auth-starter` edits the files of the template by their text. If one of its tests fails after your change in `apps/`, `docs/` or the root files, adjust `packages/cli/src/features.ts` or `web-app.ts`. In the guides, a part under the heading `### Angular` or `### React` only goes into projects with that web app.
+- `create-auth-starter` edits the files of the template by their text. If one of its tests fails after your change in `apps/`, `docs/` or the root files, adjust `packages/cli/src/features.ts`, `web-app.ts` or `no-web-app.ts`. In the guides, a part under the heading `### Angular` or `### React` only goes into projects with that web app.
 - Update the README, `AGENTS.md` and `docs/` if behavior changes. Created projects get `AGENTS.md`, so it must be true there too. Do not claim that something is secure or fast without a test or a measurement in the repository.
 - Keep dependencies few, and say in the commit why a new one is needed.
 - Write commits like `fix: refuse an expired token`, with `feat:`, `fix:`, `test:`, `docs:` or `ci:`.

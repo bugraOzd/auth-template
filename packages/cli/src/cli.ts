@@ -99,7 +99,9 @@ function nextSteps(directory: string, options: Options, pnpm: string | null): st
   return [
     '\nNext:\n',
     ...commands.map((command) => `  ${command}`),
-    '\nThen open http://localhost:4200.',
+    options.web === 'none'
+      ? '\nThen open http://localhost:3000/api/docs, and connect your frontend with docs/connect-a-frontend.md.'
+      : '\nThen open http://localhost:4200.',
     ...(settings.length > 0
       ? ['\nStill empty in .env:', ...settings.map((setting) => `  ${setting}`)]
       : []),
